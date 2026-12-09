@@ -9,6 +9,7 @@ import { API } from './modules/api.js';
 import {
   renderUserProfile,
   renderKPIs,
+  renderHistorySummary,
   renderAIRecommendations,
   renderBadges,
   renderChallenges,
@@ -71,6 +72,7 @@ async function init() {
   // Instant render with local data so UI never blocks
   renderUserProfile();
   renderKPIs();
+  renderHistorySummary();
   renderAIRecommendations();
   renderBadges();
   renderChallenges();

@@ -13,8 +13,17 @@ import {
   renderActivityTable,
   renderTodayMiniList,
   renderAIRecommendations,
+  renderHistorySummary,
   refreshSummaryAndCharts
 } from './dashboard.js';
+
+function getEmissionFactor(category, key) {
+  const factors = AppState.factors || (window.CarbonCalc ? window.CarbonCalc.factors : {});
+  const catFactors = factors ? factors[category] : null;
+  const factorObj = catFactors ? catFactors[key] : null;
+  if (factorObj == null) return 0;
+  return typeof factorObj === 'object' ? (factorObj.factor || 0) : factorObj;
+}
 
 /**
  * Step navigation helper for MCQ Quick Logger
@@ -48,10 +57,25 @@ export function qlGoToStep(n) {
  * Carbon Receipt Builder
  */
 export function qlBuildReceipt() {
-  const rawKm = QL.distance.km * QL.returnMultiplier.val;
+  const rawKm = QL.distance.km != null ? QL.distance.km : 0;
   QL.totalTransportCO2 = parseFloat((rawKm * QL.transport.factor).toFixed(2));
-  QL.totalFoodCO2 = parseFloat(QL.food.co2.toFixed(2));
-  QL.grandTotal = parseFloat((QL.totalTransportCO2 + QL.totalFoodCO2).toFixed(2));
+
+  const extrasFoodCO2 = QL.foodExtras
+    .filter(item => item.category === 'food')
+    .reduce((sum, item) => sum + item.co2, 0);
+  QL.totalFoodCO2 = parseFloat(((QL.food.co2 || 0) + extrasFoodCO2).toFixed(2));
+  QL.totalGasCO2 = parseFloat(
+    QL.foodExtras
+      .filter(item => item.category === 'gas')
+      .reduce((sum, item) => sum + item.co2, 0)
+      .toFixed(2)
+  );
+  QL.totalEnergyCO2 = parseFloat(((QL.energy.co2 || 0) + (QL.acHours.co2 || 0)).toFixed(2));
+  QL.totalHabitCO2 = parseFloat(QL.habits.reduce((sum, item) => sum + item.co2, 0).toFixed(2));
+
+  QL.grandTotal = parseFloat(
+    (QL.totalTransportCO2 + QL.totalFoodCO2 + QL.totalGasCO2 + QL.totalEnergyCO2 + QL.totalHabitCO2).toFixed(2)
+  );
 
   const now = new Date();
   const dateEl = document.getElementById('receiptDate');
@@ -62,9 +86,24 @@ export function qlBuildReceipt() {
   const items = document.getElementById('receiptItems');
   if (items) {
     items.innerHTML = '';
+    const commuteLabel = rawKm === 0
+      ? 'Commute: Stayed home / WFH (0 km)'
+      : `Commute: ${QL.transport.label} (${rawKm.toFixed(1)} km)`;
+    const foodExtrasText = QL.foodExtras.length > 0
+      ? ` + ${QL.foodExtras.map(e => e.label).join(', ')}`
+      : '';
+    const acText = QL.acHours && QL.acHours.hrs > 0
+      ? ` + ${QL.acHours.label}`
+      : '';
+    const habitsText = QL.habits.length > 0
+      ? QL.habits.map(h => h.label).join(', ')
+      : 'None logged';
+
     const lines = [
-      { label: `${QL.transport.label} — ${(rawKm).toFixed(1)} km`, val: QL.totalTransportCO2 },
-      { label: `Diet: ${QL.food.label}`, val: QL.totalFoodCO2 }
+      { label: commuteLabel, val: QL.totalTransportCO2 },
+      { label: `Food & Kitchen: ${QL.food.label}${foodExtrasText}`, val: QL.totalFoodCO2 + QL.totalGasCO2 },
+      { label: `Home Energy: ${QL.energy.label}${acText}`, val: QL.totalEnergyCO2 },
+      { label: `Habits & Goods: ${habitsText}`, val: QL.totalHabitCO2 }
     ];
     lines.forEach(l => {
       const row = document.createElement('div');
@@ -75,18 +114,39 @@ export function qlBuildReceipt() {
   }
 
   const totalEl = document.getElementById('receiptTotal');
-  if (totalEl) totalEl.textContent = `${QL.grandTotal} kg CO₂`;
+  if (totalEl) totalEl.textContent = `${QL.grandTotal.toFixed(2)} kg CO₂`;
 
+  const parisTarget = (AppState.config && AppState.config.benchmarks && AppState.config.benchmarks.paris_target_kg_per_day)
+    ? AppState.config.benchmarks.paris_target_kg_per_day
+    : 4.1;
   const natAvg = (AppState.config && AppState.config.benchmarks && AppState.config.benchmarks.national_average_kg_per_day)
     ? AppState.config.benchmarks.national_average_kg_per_day
     : 9.8;
+
+  const statusText = QL.grandTotal <= parisTarget
+    ? 'within Paris 1.5°C target'
+    : (QL.grandTotal < natAvg ? 'below national avg' : 'above national avg');
+  const carKmEquiv = (Math.max(0, QL.grandTotal) / 0.192).toFixed(1);
+  const treeMonths = (Math.max(0, QL.grandTotal) / 21.7).toFixed(2);
+
+  let actionTip = 'Great balance today — keeping trips transit-first and composting waste compounds your weekly savings.';
+  if (QL.acHours && QL.acHours.hrs >= 2 && (QL.acHours.co2 >= QL.totalTransportCO2 || QL.acHours.hrs >= 4)) {
+    actionTip = 'Action tip: Running AC 1–2 hrs less or setting it to 26°C with a ceiling fan saves ~1.1–2.1 kg CO₂ tomorrow.';
+  } else if (QL.totalTransportCO2 >= QL.totalFoodCO2 && QL.totalTransportCO2 >= QL.totalEnergyCO2 && QL.totalTransportCO2 > 1.2) {
+    actionTip = 'Action tip: Swapping solo car/cab rides for Metro or shared transit cuts daily travel emissions by 70%+.';
+  } else if (QL.food.key === 'diet_heavy_meat' || QL.food.key === 'diet_medium_meat') {
+    actionTip = 'Action tip: Replacing one meat meal with vegetarian food tomorrow trims roughly 1.8–2.4 kg CO₂.';
+  } else if (QL.habits.some(h => h.key === 'shower_hot')) {
+    actionTip = 'Action tip: Shortening a hot geyser shower by a few minutes saves ~0.4 kg CO₂ in water heating.';
+  }
 
   const cmpContainer = document.getElementById('receiptComparisons');
   if (cmpContainer) {
     cmpContainer.innerHTML = '';
     const comparisons = [
-      { text: `Equivalent to ${(QL.grandTotal / 21.7).toFixed(2)} tree-months of sequestration` },
-      { text: `National baseline: ${natAvg} kg/day (${QL.grandTotal < natAvg ? 'below' : 'above'} average)` }
+      { text: `Paris target ${parisTarget} kg · National avg ${natAvg} kg/day (${statusText})` },
+      { text: `Equal to ~${carKmEquiv} km petrol car drive · ${treeMonths} tree-months to absorb` },
+      { text: actionTip }
     ];
     comparisons.forEach(c => {
       const row = document.createElement('div');
@@ -97,16 +157,21 @@ export function qlBuildReceipt() {
   }
 }
 
+let isSavingQL = false;
+
 /**
  * Save MCQ Log to AppState, Backend (/api/activities), and LocalStorage
  */
 export async function qlSaveToHistory() {
+  if (isSavingQL) return false;
+  isSavingQL = true;
+
   const now = new Date();
   const todayStr = now.toISOString().split('T')[0];
   const timeStr = now.toTimeString().substring(0, 5);
   const isoLoggedAt = now.toISOString();
 
-  const rawKm = parseFloat((QL.distance.km * QL.returnMultiplier.val).toFixed(1));
+  const rawKm = parseFloat(((QL.distance.km != null ? QL.distance.km : 0)).toFixed(1));
   const entriesToSave = [];
 
   if (QL.transport.key && (rawKm > 0 || QL.totalTransportCO2 > 0)) {
@@ -117,7 +182,7 @@ export async function qlSaveToHistory() {
       amount: rawKm,
       unit: 'km',
       co2e: QL.totalTransportCO2,
-      pointsEarned: 10,
+      pointsEarned: 8,
       subTypeLabel: QL.transport.label
     });
   }
@@ -127,85 +192,152 @@ export async function qlSaveToHistory() {
       category: 'food',
       subType: QL.food.key,
       activityName: QL.food.label,
-      amount: 1,
-      unit: 'meal',
-      co2e: QL.totalFoodCO2,
-      pointsEarned: 10,
+      amount: QL.food.amount || 1,
+      unit: QL.food.unit || 'day',
+      co2e: QL.food.co2 || 0,
+      pointsEarned: 7,
       subTypeLabel: QL.food.label
     });
   }
 
-  for (const entry of entriesToSave) {
-    let savedRow = null;
+  QL.foodExtras.forEach(extra => {
+    entriesToSave.push({
+      category: extra.category,
+      subType: extra.key,
+      activityName: extra.label,
+      amount: extra.amount || 1,
+      unit: extra.unit || 'meal',
+      co2e: extra.co2,
+      pointsEarned: 3,
+      subTypeLabel: extra.label
+    });
+  });
+
+  if (QL.energy.key && QL.energy.amount >= 0) {
+    entriesToSave.push({
+      category: 'electricity',
+      subType: QL.energy.key,
+      activityName: QL.energy.label,
+      amount: QL.energy.amount,
+      unit: QL.energy.unit || 'kWh',
+      co2e: QL.energy.co2 || 0,
+      pointsEarned: 5,
+      subTypeLabel: QL.energy.label
+    });
+  }
+
+  if (QL.acHours && QL.acHours.hrs > 0) {
+    entriesToSave.push({
+      category: 'electricity',
+      subType: 'ac_hour',
+      activityName: QL.acHours.label,
+      amount: QL.acHours.hrs,
+      unit: 'hours',
+      co2e: QL.acHours.co2,
+      pointsEarned: 4,
+      subTypeLabel: QL.acHours.label
+    });
+  }
+
+  QL.habits.forEach(habit => {
+    entriesToSave.push({
+      category: habit.category,
+      subType: habit.key,
+      activityName: habit.label,
+      amount: habit.amount || 1,
+      unit: habit.unit || 'unit',
+      co2e: habit.co2,
+      pointsEarned: 4,
+      subTypeLabel: habit.label
+    });
+  });
+
+  try {
+    for (const entry of entriesToSave) {
+      let savedRow = null;
+      if (AppState.isOnline) {
+        try {
+          savedRow = await API.saveActivity({
+            category: entry.category,
+            subType: entry.subType,
+            amount: entry.amount,
+            loggedAt: isoLoggedAt,
+            period: 'daily'
+          });
+        } catch (err) {
+          console.warn('POST /api/activities failed, storing with pending sync:', err);
+        }
+      }
+
+      const activityRecord = {
+        id: (savedRow && savedRow.id) ? savedRow.id : `local-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+        date: todayStr,
+        time: timeStr,
+        loggedAt: (savedRow && savedRow.logged_at) ? savedRow.logged_at : isoLoggedAt,
+        category: entry.category,
+        subType: entry.subType,
+        activityName: entry.activityName,
+        amount: entry.amount,
+        unit: entry.unit,
+        co2e: (savedRow && typeof savedRow.co2e === 'number') ? savedRow.co2e : entry.co2e,
+        pointsEarned: entry.pointsEarned,
+        subTypeLabel: entry.subTypeLabel,
+        period: 'daily',
+        syncPending: !savedRow
+      };
+
+      AppState.activities.unshift(activityRecord);
+    }
+
+    // Update history & user profile locally
+    const lastEntry = AppState.history[AppState.history.length - 1];
+    if (lastEntry) {
+      lastEntry.total = Math.max(0, parseFloat(((lastEntry.total || 0) + QL.grandTotal).toFixed(2)));
+      lastEntry.transport = parseFloat(((lastEntry.transport || 0) + QL.totalTransportCO2).toFixed(2));
+      lastEntry.food = parseFloat(((lastEntry.food || 0) + QL.totalFoodCO2).toFixed(2));
+      lastEntry.gas = parseFloat(((lastEntry.gas || 0) + QL.totalGasCO2).toFixed(2));
+      lastEntry.electricity = parseFloat(((lastEntry.electricity || 0) + QL.totalEnergyCO2).toFixed(2));
+      QL.habits.forEach(habit => {
+        if (habit.category && lastEntry[habit.category] !== undefined) {
+          lastEntry[habit.category] = parseFloat(((lastEntry[habit.category] || 0) + habit.co2).toFixed(2));
+        }
+      });
+    }
+
+    AppState.userProfile.greenPoints += 25;
+    AppState.userProfile.streakDays = (AppState.userProfile.streakDays || 0) + 1;
+    Storage.set('ecotrack_user_profile', AppState.userProfile);
+    Storage.set('ecotrack_history', AppState.history);
+    Storage.set('ecotrack_activities', AppState.activities);
+
+    const todayLogKey = `ql_logged_${todayStr}`;
+    Storage.setRaw(todayLogKey, '1');
+
     if (AppState.isOnline) {
-      try {
-        savedRow = await API.saveActivity({
-          category: entry.category,
-          subType: entry.subType,
-          amount: entry.amount,
-          loggedAt: isoLoggedAt,
-          period: 'daily'
-        });
-      } catch (err) {
-        console.warn('POST /api/activities failed, storing with pending sync:', err);
+      await refreshSummaryAndCharts();
+    } else {
+      renderUserProfile();
+      renderKPIs();
+      renderActivityTable();
+      renderTodayMiniList();
+      renderAIRecommendations();
+      renderHistorySummary();
+      if (window.CarbonCharts) {
+        window.CarbonCharts.renderCategoryDonut(AppState.history);
+        window.CarbonCharts.renderTrendChart(AppState.history, AppState.timeRange);
+        window.CarbonCharts.renderHistoryStackedChart?.(AppState.history);
+        window.CarbonCharts.renderHistoryRankChart?.(AppState.history);
       }
     }
 
-    const activityRecord = {
-      id: (savedRow && savedRow.id) ? savedRow.id : `local-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
-      date: todayStr,
-      time: timeStr,
-      loggedAt: (savedRow && savedRow.logged_at) ? savedRow.logged_at : isoLoggedAt,
-      category: entry.category,
-      subType: entry.subType,
-      activityName: entry.activityName,
-      amount: entry.amount,
-      unit: entry.unit,
-      co2e: (savedRow && typeof savedRow.co2e === 'number') ? savedRow.co2e : entry.co2e,
-      pointsEarned: entry.pointsEarned,
-      subTypeLabel: entry.subTypeLabel,
-      period: 'daily',
-      syncPending: !savedRow
-    };
+    const streakNum = document.getElementById('loggerStreakNum');
+    if (streakNum) streakNum.textContent = AppState.userProfile.streakDays || 0;
 
-    AppState.activities.unshift(activityRecord);
+    showToast(`✅ Logged! +25 pts · ${QL.grandTotal.toFixed(2)} kg CO₂ today`);
+    return true;
+  } finally {
+    isSavingQL = false;
   }
-
-  // Update history & user profile
-  const lastEntry = AppState.history[AppState.history.length - 1];
-  if (lastEntry) {
-    lastEntry.total = parseFloat((lastEntry.total + QL.grandTotal).toFixed(2));
-    lastEntry.transport = parseFloat(((lastEntry.transport || 0) + QL.totalTransportCO2).toFixed(2));
-    lastEntry.food = parseFloat(((lastEntry.food || 0) + QL.totalFoodCO2).toFixed(2));
-  }
-
-  AppState.userProfile.greenPoints += 20;
-  AppState.userProfile.streakDays = (AppState.userProfile.streakDays || 0) + 1;
-  Storage.set('ecotrack_user_profile', AppState.userProfile);
-  Storage.set('ecotrack_history', AppState.history);
-  Storage.set('ecotrack_activities', AppState.activities);
-
-  const todayLogKey = `ql_logged_${todayStr}`;
-  Storage.setRaw(todayLogKey, '1');
-
-  if (AppState.isOnline) {
-    await refreshSummaryAndCharts();
-  } else {
-    renderUserProfile();
-    renderKPIs();
-    renderActivityTable();
-    renderTodayMiniList();
-    renderAIRecommendations();
-    if (window.CarbonCharts) {
-      window.CarbonCharts.renderCategoryDonut(AppState.history);
-      window.CarbonCharts.renderTrendChart(AppState.history, AppState.timeRange);
-    }
-  }
-
-  const streakNum = document.getElementById('loggerStreakNum');
-  if (streakNum) streakNum.textContent = AppState.userProfile.streakDays || 0;
-
-  showToast(`✅ Logged! +20 pts · ${QL.grandTotal} kg CO₂ today`);
 }
 
 /**
@@ -335,113 +467,302 @@ export async function syncPendingActivities() {
  * Setup MCQ Quick Logger & Monthly form event listeners
  */
 export function setupQLListeners() {
-  // Step 1: Transport Mode
+  const updateStep1Ready = () => {
+    const next1 = document.getElementById('qlNext1');
+    const ready = Boolean(QL.transport.key && QL.distance.km !== null && !Number.isNaN(QL.distance.km));
+    if (next1) next1.disabled = !ready;
+  };
+
+  const updateStep4Ready = () => {
+    const submit = document.getElementById('qlSubmit');
+    if (submit) submit.disabled = !(QL.habits.length > 0 || QL.habitsNone);
+  };
+
+  const resetQuickLogger = () => {
+    Object.assign(QL, {
+      step: 1,
+      transport: { key: null, val: null, factor: 0, label: '' },
+      distance: { km: null, label: '' },
+      food: { key: null, val: null, amount: 1, unit: 'day', co2: 0, label: '' },
+      foodExtras: [],
+      energy: { key: null, amount: 0, unit: 'kWh', co2: 0, label: '' },
+      acHours: { hrs: 0, co2: 0, label: 'No AC · Fans only' },
+      habits: [],
+      habitsNone: false,
+      totalTransportCO2: 0,
+      totalFoodCO2: 0,
+      totalGasCO2: 0,
+      totalEnergyCO2: 0,
+      totalHabitCO2: 0,
+      grandTotal: 0
+    });
+    document.querySelectorAll('.ql-mcq-btn').forEach(b => b.classList.remove('selected'));
+    ['qlNext1', 'qlNext2', 'qlNext3', 'qlSubmit'].forEach(id => {
+      const btn = document.getElementById(id);
+      if (btn) btn.disabled = true;
+    });
+    const saveBtn = document.getElementById('qlSaveToHistory');
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save to Database';
+    }
+    const distInput = document.getElementById('distCustomKm');
+    if (distInput) distInput.value = '';
+    const distWrap = document.getElementById('distCustomWrap');
+    if (distWrap) distWrap.classList.add('hidden');
+    const energyInput = document.getElementById('energyCustomKwh');
+    if (energyInput) energyInput.value = '';
+    const energyWrap = document.getElementById('energyCustomWrap');
+    if (energyWrap) energyWrap.classList.add('hidden');
+    const distHint = document.getElementById('qlDistanceHint');
+    if (distHint) distHint.textContent = 'How far did you travel in total (both ways)?';
+    qlGoToStep(1);
+  };
+
+  // Step 1: Commute Mode + Round-Trip Distance
   document.querySelectorAll('#transportModeGrid .ql-mcq-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('#transportModeGrid .ql-mcq-btn').forEach(b => b.classList.remove('selected'));
       btn.classList.add('selected');
 
       const key = btn.dataset.key || btn.dataset.val;
-      const factors = AppState.factors || (window.CarbonCalc ? window.CarbonCalc.factors : {});
-      const factorObj = factors.transport ? factors.transport[key] : null;
-      const factorVal = factorObj ? (typeof factorObj === 'object' ? factorObj.factor : factorObj) : 0;
+      const factorVal = getEmissionFactor('transport', key);
 
       QL.transport = {
-        key: key,
+        key,
         val: key,
         factor: factorVal,
         label: btn.dataset.label
       };
-      const next1 = document.getElementById('qlNext1');
-      if (next1) next1.disabled = false;
 
       const distHint = document.getElementById('qlDistanceHint');
       if (distHint) {
-        distHint.textContent = QL.transport.factor === 0
-          ? '(Walked/cycled — still log distance for health tracking)'
-          : 'Select the distance range for your trip';
+        distHint.textContent = factorVal === 0
+          ? 'Zero-emission travel — choose how far you walked or cycled'
+          : 'How far did you travel in total (both ways)?';
       }
+
+      if (key === 'bicycle_walk' && QL.distance.km === null) {
+        const defaultDistBtn = document.querySelector('#distanceGrid .distance-btn[data-km="4"]');
+        if (defaultDistBtn) {
+          document.querySelectorAll('#distanceGrid .distance-btn').forEach(b => b.classList.remove('selected'));
+          defaultDistBtn.classList.add('selected');
+          QL.distance = { km: 4, label: defaultDistBtn.dataset.label || '~4 km' };
+        }
+      }
+
+      updateStep1Ready();
     });
   });
 
-  const btnShowTCust = document.getElementById('btnShowTransportCustom');
-  if (btnShowTCust) {
-    btnShowTCust.addEventListener('click', () => {
-      const wrap = document.getElementById('transportCustomWrap');
-      if (wrap) wrap.classList.toggle('hidden');
-    });
-  }
-
-  document.getElementById('qlNext1')?.addEventListener('click', () => qlGoToStep(2));
-
-  // Step 2: Distance
   document.querySelectorAll('#distanceGrid .distance-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('#distanceGrid .distance-btn').forEach(b => b.classList.remove('selected'));
       btn.classList.add('selected');
-      QL.distance = { km: parseFloat(btn.dataset.km), label: btn.dataset.label };
-      const next2 = document.getElementById('qlNext2');
-      if (next2) next2.disabled = false;
+      const distInput = document.getElementById('distCustomKm');
+      if (distInput) distInput.value = '';
+      const kmVal = parseFloat(btn.dataset.km);
+      QL.distance = { km: kmVal, label: btn.dataset.label };
+
+      // Selecting Stayed home (0 km) works directly even if no mode was tapped first
+      if (kmVal === 0 && !QL.transport.key) {
+        const walkBtn = document.querySelector('#transportModeGrid .ql-mcq-btn[data-key="bicycle_walk"]');
+        if (walkBtn) walkBtn.classList.add('selected');
+        QL.transport = { key: 'bicycle_walk', val: 'bicycle_walk', factor: 0, label: 'Stayed home / WFH' };
+      }
+
+      updateStep1Ready();
     });
   });
 
-  const btnShowDCust = document.getElementById('btnShowDistCustom');
-  if (btnShowDCust) {
-    btnShowDCust.addEventListener('click', () => {
-      const wrap = document.getElementById('distCustomWrap');
-      if (wrap) wrap.classList.toggle('hidden');
-    });
-  }
+  document.getElementById('btnShowDistCustom')?.addEventListener('click', () => {
+    const wrap = document.getElementById('distCustomWrap');
+    if (wrap) wrap.classList.toggle('hidden');
+  });
 
   document.getElementById('distCustomKm')?.addEventListener('input', (e) => {
     const val = parseFloat(e.target.value);
-    if (val > 0) {
+    if (!Number.isNaN(val) && val >= 0) {
+      document.querySelectorAll('#distanceGrid .distance-btn').forEach(b => b.classList.remove('selected'));
       QL.distance = { km: val, label: `${val} km (custom)` };
-      const next2 = document.getElementById('qlNext2');
-      if (next2) next2.disabled = false;
+    } else {
+      QL.distance = { km: null, label: '' };
     }
+    updateStep1Ready();
   });
 
-  document.getElementById('qlBack2')?.addEventListener('click', () => qlGoToStep(1));
-  document.getElementById('qlNext2')?.addEventListener('click', () => qlGoToStep(3));
+  document.getElementById('qlNext1')?.addEventListener('click', () => qlGoToStep(2));
 
-  // Step 3: Return Trip
-  document.querySelectorAll('#returnGrid .return-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('#returnGrid .return-btn').forEach(b => b.classList.remove('selected'));
-      btn.classList.add('selected');
-      QL.returnMultiplier = {
-        val: parseFloat(btn.dataset.multiplier),
-        label: btn.dataset.label
-      };
-      const next3 = document.getElementById('qlNext3');
-      if (next3) next3.disabled = false;
-    });
-  });
-
-  document.getElementById('qlBack3')?.addEventListener('click', () => qlGoToStep(2));
-  document.getElementById('qlNext3')?.addEventListener('click', () => qlGoToStep(4));
-
-  // Step 4: Food
+  // Step 2: Daily Diet + Multi-Select Kitchen / Dining Add-ons
   document.querySelectorAll('#foodGrid .food-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('#foodGrid .food-btn').forEach(b => b.classList.remove('selected'));
       btn.classList.add('selected');
 
       const key = btn.dataset.key || btn.dataset.val;
-      const factors = AppState.factors || (window.CarbonCalc ? window.CarbonCalc.factors : {});
-      const factorObj = factors.food ? factors.food[key] : null;
-      const factorVal = factorObj ? (typeof factorObj === 'object' ? factorObj.factor : factorObj) : 0;
+      const amount = parseFloat(btn.dataset.amount || '1');
+      const unit = btn.dataset.unit || 'day';
+      const factorVal = getEmissionFactor('food', key);
 
       QL.food = {
-        key: key,
+        key,
         val: key,
-        co2: factorVal,
+        amount,
+        unit,
+        co2: parseFloat((amount * factorVal).toFixed(2)),
         label: btn.dataset.label
       };
-      const submit = document.getElementById('qlSubmit');
-      if (submit) submit.disabled = false;
+      const next2 = document.getElementById('qlNext2');
+      if (next2) next2.disabled = false;
     });
+  });
+
+  document.querySelectorAll('#foodExtrasGrid .food-extra-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      btn.classList.toggle('selected');
+      const key = btn.dataset.key;
+      const category = btn.dataset.cat;
+      const amount = parseFloat(btn.dataset.amount || '1');
+      const unit = btn.dataset.unit || 'meal';
+      const factorVal = getEmissionFactor(category, key);
+
+      if (btn.classList.contains('selected')) {
+        QL.foodExtras = QL.foodExtras.filter(x => x.key !== key);
+        QL.foodExtras.push({
+          category,
+          key,
+          amount,
+          unit,
+          co2: parseFloat((amount * factorVal).toFixed(2)),
+          label: btn.dataset.label
+        });
+      } else {
+        QL.foodExtras = QL.foodExtras.filter(x => x.key !== key);
+      }
+    });
+  });
+
+  document.getElementById('qlBack2')?.addEventListener('click', () => qlGoToStep(1));
+  document.getElementById('qlNext2')?.addEventListener('click', () => qlGoToStep(3));
+
+  // Step 3: Home Energy + AC Usage
+  document.querySelectorAll('#energyGrid .energy-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#energyGrid .energy-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+
+      const energyInput = document.getElementById('energyCustomKwh');
+      if (energyInput) energyInput.value = '';
+
+      const key = btn.dataset.key;
+      const amount = parseFloat(btn.dataset.amount || '1');
+      const unit = btn.dataset.unit || 'kWh';
+      const factorVal = getEmissionFactor('electricity', key);
+
+      QL.energy = {
+        key,
+        amount,
+        unit,
+        co2: parseFloat((amount * factorVal).toFixed(2)),
+        label: btn.dataset.label
+      };
+
+      // Default AC to "No AC · Fans only" if user hasn't picked an AC option yet
+      if (!document.querySelector('#acHoursGrid .ac-btn.selected')) {
+        const noAcBtn = document.querySelector('#acHoursGrid .ac-btn[data-hrs="0"]');
+        if (noAcBtn) noAcBtn.classList.add('selected');
+        QL.acHours = { hrs: 0, co2: 0, label: 'No AC · Fans only' };
+      }
+
+      const next3 = document.getElementById('qlNext3');
+      if (next3) next3.disabled = false;
+    });
+  });
+
+  document.querySelectorAll('#acHoursGrid .ac-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#acHoursGrid .ac-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      const hrs = parseFloat(btn.dataset.hrs || '0');
+      const acFactor = getEmissionFactor('electricity', 'ac_hour');
+      QL.acHours = {
+        hrs,
+        co2: parseFloat((hrs * acFactor).toFixed(2)),
+        label: btn.dataset.label
+      };
+    });
+  });
+
+  document.getElementById('btnShowEnergyCustom')?.addEventListener('click', () => {
+    const wrap = document.getElementById('energyCustomWrap');
+    if (wrap) wrap.classList.toggle('hidden');
+  });
+
+  document.getElementById('energyCustomKwh')?.addEventListener('input', (e) => {
+    const val = parseFloat(e.target.value);
+    const next3 = document.getElementById('qlNext3');
+    if (!Number.isNaN(val) && val >= 0) {
+      document.querySelectorAll('#energyGrid .energy-btn').forEach(b => b.classList.remove('selected'));
+      const factorVal = getEmissionFactor('electricity', 'grid_standard');
+      QL.energy = {
+        key: 'grid_standard',
+        amount: val,
+        unit: 'kWh',
+        co2: parseFloat((val * factorVal).toFixed(2)),
+        label: `Metered (${val} kWh)`
+      };
+      if (!document.querySelector('#acHoursGrid .ac-btn.selected')) {
+        const noAcBtn = document.querySelector('#acHoursGrid .ac-btn[data-hrs="0"]');
+        if (noAcBtn) noAcBtn.classList.add('selected');
+        QL.acHours = { hrs: 0, co2: 0, label: 'No AC · Fans only' };
+      }
+      if (next3) next3.disabled = false;
+    } else {
+      QL.energy = { key: null, amount: 0, unit: 'kWh', co2: 0, label: '' };
+      if (next3) next3.disabled = true;
+    }
+  });
+
+  document.getElementById('qlBack3')?.addEventListener('click', () => qlGoToStep(2));
+  document.getElementById('qlNext3')?.addEventListener('click', () => qlGoToStep(4));
+
+  // Step 4: Water, Waste & Shopping Habits (Multi-Select + Explicit None)
+  document.querySelectorAll('#qlStep4 .habit-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const noneBtn = document.getElementById('btnHabitNone');
+      if (noneBtn) noneBtn.classList.remove('selected');
+      QL.habitsNone = false;
+
+      btn.classList.toggle('selected');
+      const category = btn.dataset.cat;
+      const key = btn.dataset.key;
+      const amount = parseFloat(btn.dataset.amount || '1');
+      const unit = btn.dataset.unit || 'unit';
+      const factorVal = getEmissionFactor(category, key);
+
+      if (btn.classList.contains('selected')) {
+        QL.habits = QL.habits.filter(h => h.key !== key);
+        QL.habits.push({
+          category,
+          key,
+          amount,
+          unit,
+          co2: parseFloat((amount * factorVal).toFixed(2)),
+          label: btn.dataset.label
+        });
+      } else {
+        QL.habits = QL.habits.filter(h => h.key !== key);
+      }
+      updateStep4Ready();
+    });
+  });
+
+  document.getElementById('btnHabitNone')?.addEventListener('click', (e) => {
+    document.querySelectorAll('#qlStep4 .habit-btn').forEach(b => b.classList.remove('selected'));
+    e.currentTarget.classList.add('selected');
+    QL.habits = [];
+    QL.habitsNone = true;
+    updateStep4Ready();
   });
 
   document.getElementById('qlBack4')?.addEventListener('click', () => qlGoToStep(3));
@@ -452,28 +773,19 @@ export function setupQLListeners() {
   });
 
   // Receipt Actions
-  document.getElementById('qlLogAgain')?.addEventListener('click', () => {
-    Object.assign(QL, {
-      step: 1,
-      transport: { key: null, val: null, factor: 0, label: '' },
-      distance: { km: 0, label: '' },
-      returnMultiplier: { val: 1, label: '' },
-      food: { key: null, val: null, co2: 0, label: '' }
-    });
-    document.querySelectorAll('.ql-mcq-btn').forEach(b => b.classList.remove('selected'));
-    const n1 = document.getElementById('qlNext1'); if (n1) n1.disabled = true;
-    const s = document.getElementById('qlSubmit'); if (s) s.disabled = true;
-    qlGoToStep(1);
-  });
+  document.getElementById('qlLogAgain')?.addEventListener('click', resetQuickLogger);
 
-  document.getElementById('qlSaveToHistory')?.addEventListener('click', () => {
-    qlSaveToHistory();
-    setTimeout(() => {
-      document.querySelectorAll('.ql-mcq-btn').forEach(b => b.classList.remove('selected'));
-      const n1 = document.getElementById('qlNext1'); if (n1) n1.disabled = true;
-      const s = document.getElementById('qlSubmit'); if (s) s.disabled = true;
-      qlGoToStep(1);
-    }, 1200);
+  document.getElementById('qlSaveToHistory')?.addEventListener('click', async (e) => {
+    const saveBtn = e.currentTarget;
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving...';
+    const saved = await qlSaveToHistory();
+    if (saved) {
+      setTimeout(resetQuickLogger, 800);
+    } else {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save to Database';
+    }
   });
 
   // Monthly Logger MCQ Options

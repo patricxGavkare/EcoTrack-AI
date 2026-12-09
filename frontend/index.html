@@ -8,36 +8,82 @@
   <!-- Minimal Clean SVG Favicon -->
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%2310b981%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><path d=%22M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z%22/><path d=%22M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12%22/></svg>">
 
+  <!-- Apple Web Typography (SF Pro Display/Text on Apple devices + Inter fallback on Windows/Linux) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Instant Theme Pre-initializer (defaults to Apple clean light theme) -->
+  <script>
+    (function() {
+      try {
+        var saved = localStorage.getItem('ecotrack_theme');
+        if (saved === '"dark"' || saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        } else {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
+
   <!-- CSS Stylesheet -->
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css?v=apple5">
   
   <!-- Chart.js library for graphs -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
 
-  <!-- Top Navigation & Header -->
+  <!-- Top Navigation & Unified Frosted Header -->
   <header class="site-header">
     <div class="header-container">
       <div class="brand-wrapper">
         <div class="brand-logo-icon" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
             <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
           </svg>
         </div>
         <div class="brand-text">
-          <h1>EcoTrack <span class="brand-tag">Carbon Telemetry</span></h1>
-          <p class="brand-subtext">Personal carbon accounting & behavioral forecasting</p>
+          <h1>EcoTrack</h1>
+          <p class="brand-subtext">Carbon intelligence &amp; forecasting</p>
         </div>
       </div>
 
+      <!-- Segmented Navigation Dock -->
+      <nav class="apple-nav-segmented" id="mainTabNav" aria-label="Main Section Navigation">
+        <button class="nav-segment-btn active" data-tab="dashboard">
+          <span class="nav-status-dot"></span>
+          <span>Dashboard</span>
+        </button>
+        <button class="nav-segment-btn" data-tab="logger">
+          <span class="nav-status-dot"></span>
+          <span>Daily Logger</span>
+        </button>
+        <button class="nav-segment-btn" data-tab="ai-simulator">
+          <span class="nav-status-dot"></span>
+          <span>Forecast &amp; Simulator</span>
+        </button>
+        <button class="nav-segment-btn" data-tab="history">
+          <span class="nav-status-dot"></span>
+          <span>Log History</span>
+        </button>
+      </nav>
+
       <div class="header-actions">
-        <!-- Backend Connection Status Badge -->
-        <div class="api-status-badge" id="headerStatusBadge">
-          <span class="badge-dot" id="headerStatusDot"></span>
-          <span id="headerStatusText">Connecting</span>
-        </div>
+        <!-- Theme Toggle Button (Dark / Light) -->
+        <button class="theme-toggle-btn" id="btnThemeToggle" aria-label="Switch color theme" title="Toggle Light / Dark theme">
+          <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
 
         <!-- Profile Avatar Button -->
         <button class="profile-avatar-btn" id="btnProfileMenu" aria-label="Open profile and account menu">
@@ -79,24 +125,8 @@
 
           <!-- Menu Options -->
           <div class="pdc-menu-list">
-            <button class="pdc-menu-item" id="btnProfileViva">
-              <span>Viva defense documentation</span>
-              <span class="pdc-menu-arrow">›</span>
-            </button>
             <button class="pdc-menu-item" id="btnEditProfile">
               <span>Edit profile</span>
-              <span class="pdc-menu-arrow">›</span>
-            </button>
-            <div class="pdc-menu-item" style="cursor: default;">
-              <span>Engine Status: <span class="tabular-num" id="apiStatusText">Local fallback</span></span>
-              <span class="pdc-status-dot" id="statusDot"></span>
-            </div>
-            <button class="pdc-menu-item" id="itemProfilePersonal" data-profile="pratik-personal">
-              <span>Pratik (Personal)</span>
-              <span class="pdc-active-check" id="switchProfileName1">✓</span>
-            </button>
-            <button class="pdc-menu-item" id="itemProfileCollege" data-profile="pratik-vit">
-              <span>Pratik (vit.edu)</span>
               <span class="pdc-menu-arrow">›</span>
             </button>
             <button class="pdc-menu-item" id="btnOpenLoginModal">
@@ -113,28 +143,6 @@
     </div>
   </header>
 
-  <!-- Segmented Navigation Bar -->
-  <div class="apple-nav-bar">
-    <nav class="apple-nav-segmented" id="mainTabNav" aria-label="Main Section Navigation">
-      <button class="nav-segment-btn active" data-tab="dashboard">
-        <span class="nav-status-dot"></span>
-        <span>Dashboard</span>
-      </button>
-      <button class="nav-segment-btn" data-tab="logger">
-        <span class="nav-status-dot"></span>
-        <span>Daily Logger</span>
-      </button>
-      <button class="nav-segment-btn" data-tab="ai-simulator">
-        <span class="nav-status-dot"></span>
-        <span>Forecast & Simulator</span>
-      </button>
-      <button class="nav-segment-btn" data-tab="history">
-        <span class="nav-status-dot"></span>
-        <span>Log History</span>
-      </button>
-    </nav>
-  </div>
-
   <!-- Main Application Body -->
   <main class="app-container">
     
@@ -146,9 +154,8 @@
       <!-- Project Scope Banner -->
       <section class="project-banner" aria-label="Project Overview">
         <div class="banner-content">
-          <div class="banner-tagline">Carbon Accounting & Telemetry</div>
-          <h2 class="banner-title">Track daily emissions. Model behavior. Quantify reduction impact.</h2>
-          <p class="banner-desc">Calculates greenhouse gas emissions across 7 activity categories, fits Scikit-learn linear regression on user history to project trajectories, and normalizes performance against the Paris Agreement 4.1 kg/day climate benchmark.</p>
+          <h2 class="banner-title">Track daily emissions. Model behavior. <span class="gradient-text">Quantify reduction impact.</span></h2>
+          <p class="banner-desc">Calculates greenhouse gas emissions across 7 activity categories, fits Scikit-learn linear regression on user history to project trajectories, and benchmarks against the Paris Agreement 4.1 kg/day target.</p>
         </div>
         <div class="banner-stats">
           <div class="banner-stat-box">
@@ -157,7 +164,7 @@
           </div>
           <div class="banner-stat-box">
             <div class="banner-stat-num">OLS</div>
-            <div class="banner-stat-lbl">Model Forecast</div>
+            <div class="banner-stat-lbl">ML Forecast</div>
           </div>
           <div class="banner-stat-box">
             <div class="banner-stat-num">4.1</div>
@@ -173,7 +180,9 @@
         <div class="kpi-card green-score-hero" id="greenScoreCard">
           <div class="kpi-card-header">
             <span class="kpi-title">Green Score</span>
-            <span class="status-dot green"></span>
+            <span class="kpi-icon-badge emerald" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            </span>
           </div>
           <div class="score-meter-wrap">
             <div class="score-circle" id="scoreCircle">
@@ -193,7 +202,9 @@
         <div class="kpi-card">
           <div class="kpi-card-header">
             <span class="kpi-title">Today's Footprint</span>
-            <span class="status-dot"></span>
+            <span class="kpi-icon-badge teal" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            </span>
           </div>
           <div>
             <div class="kpi-value-row">
@@ -211,7 +222,9 @@
         <div class="kpi-card">
           <div class="kpi-card-header">
             <span class="kpi-title">Weekly Average</span>
-            <span class="status-dot blue"></span>
+            <span class="kpi-icon-badge blue" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+            </span>
           </div>
           <div>
             <div class="kpi-value-row">
@@ -229,7 +242,9 @@
         <div class="kpi-card">
           <div class="kpi-card-header">
             <span class="kpi-title">Recorded Points</span>
-            <span class="status-dot amber"></span>
+            <span class="kpi-icon-badge amber" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            </span>
           </div>
           <div>
             <div class="kpi-value-row">
@@ -246,12 +261,18 @@
 
       <!-- Quick Action Strip to Log Activities -->
       <div class="quick-action-strip">
-        <div>
-          <strong style="color: var(--text-primary); font-size: 0.9rem;">Record daily activity</strong>
-          <p style="margin-top: 0.15rem; font-size: 0.8rem; color: var(--text-muted);">Log commute, electricity, meals, and waste to refresh the telemetry model.</p>
+        <div class="quick-action-copy">
+          <div class="quick-action-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+          </div>
+          <div>
+            <strong>Record daily activity</strong>
+            <p>Log commute, electricity, meals, and waste in 15 seconds to refresh your ML forecast.</p>
+          </div>
         </div>
         <button class="btn-primary btn-quick-log" id="btnQuickLogTab">
-          Record Activity
+          <span>Record Activity</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
         </button>
       </div>
 
@@ -299,8 +320,8 @@
 
       <div class="logger-section-header">
         <div>
-          <h2 class="logger-hero-title">Daily Carbon Logger</h2>
-          <p class="logger-hero-sub">4-step telemetry questionnaire · 15 second completion</p>
+          <h2 class="logger-hero-title">Daily Carbon Check-in</h2>
+          <p class="logger-hero-sub">Quick lifestyle check-in · Travel, Food, Power &amp; Daily Habits</p>
         </div>
         <div class="logger-streak-chip" id="loggerStreakChip">
           <span class="status-dot amber"></span>
@@ -324,80 +345,145 @@
             <div class="ql-progress-step" data-step="4">4</div>
           </div>
 
-          <!-- STEP 1: Transport Mode -->
+          <!-- STEP 1: Commute Mode & Total Distance -->
           <div class="ql-step active" id="qlStep1">
-            <div class="ql-step-label">Step 1 of 4 · Transportation</div>
-            <h3 class="ql-question">Primary mode of travel today</h3>
+            <div class="ql-step-label">Step 1 of 4 · Commute &amp; Travel</div>
+            <h3 class="ql-question">How did you get around today?</h3>
+            <p class="ql-hint">Choose your main mode of travel, or tap Stayed home if you did not commute</p>
             <div class="ql-mcq-grid" id="transportModeGrid">
-              <button class="ql-mcq-btn" data-key="bicycle_walk" data-label="Walked">Walked</button>
-              <button class="ql-mcq-btn" data-key="bicycle_walk" data-label="Cycled">Cycled</button>
-              <button class="ql-mcq-btn" data-key="bus_public" data-label="Bus / Metro">Bus / Metro</button>
-              <button class="ql-mcq-btn" data-key="bike_petrol" data-label="2-Wheeler">2-Wheeler</button>
-              <button class="ql-mcq-btn" data-key="car_petrol" data-label="Car">Car</button>
-              <button class="ql-mcq-btn" data-key="auto_rickshaw" data-label="Cab / Auto">Cab / Auto</button>
+              <button class="ql-mcq-btn" data-key="bicycle_walk" data-label="Walk / Cycle">
+                <span class="ql-mcq-title">Walk / Cycle</span>
+                <span class="ql-mcq-sub">Zero emissions · healthy</span>
+              </button>
+              <button class="ql-mcq-btn" data-key="metro_train" data-label="Metro / Train">
+                <span class="ql-mcq-title">Metro / Train</span>
+                <span class="ql-mcq-sub">Electric rail · low impact</span>
+              </button>
+              <button class="ql-mcq-btn" data-key="bus_public" data-label="City Bus">
+                <span class="ql-mcq-title">City Bus</span>
+                <span class="ql-mcq-sub">Shared public transit</span>
+              </button>
+              <button class="ql-mcq-btn" data-key="bike_petrol" data-label="2-Wheeler">
+                <span class="ql-mcq-title">2-Wheeler</span>
+                <span class="ql-mcq-sub">Scooter or motorcycle</span>
+              </button>
+              <button class="ql-mcq-btn" data-key="auto_rickshaw" data-label="Auto / Cab">
+                <span class="ql-mcq-title">Auto / Cab</span>
+                <span class="ql-mcq-sub">Rickshaw, Uber, or taxi</span>
+              </button>
+              <button class="ql-mcq-btn" data-key="car_petrol" data-label="Personal Car">
+                <span class="ql-mcq-title">Personal Car</span>
+                <span class="ql-mcq-sub">Private petrol drive</span>
+              </button>
             </div>
+
+            <div class="ql-subquestion-label" id="qlDistanceHint">How far did you travel in total (both ways)?</div>
+            <div class="ql-distance-pills" id="distanceGrid">
+              <button class="ql-mcq-btn distance-btn" data-km="0" data-label="Stayed home (0 km)">Stayed home (0 km)</button>
+              <button class="ql-mcq-btn distance-btn" data-km="4" data-label="Short trip (~4 km)">~4 km</button>
+              <button class="ql-mcq-btn distance-btn" data-km="10" data-label="Campus / Local (~10 km)">~10 km</button>
+              <button class="ql-mcq-btn distance-btn" data-km="20" data-label="Across city (~20 km)">~20 km</button>
+              <button class="ql-mcq-btn distance-btn" data-km="35" data-label="Long travel (35+ km)">35+ km</button>
+            </div>
+
             <div class="ql-custom-row">
-              <button class="ql-custom-toggle" id="btnShowTransportCustom">Enter exact km manually</button>
-              <div class="ql-custom-input-wrap hidden" id="transportCustomWrap">
-                <input type="number" class="ql-custom-input" id="transportCustomKm" placeholder="e.g. 18" min="0">
+              <button class="ql-custom-toggle" id="btnShowDistCustom" type="button">Enter exact total km</button>
+              <div class="ql-custom-input-wrap hidden" id="distCustomWrap">
+                <input type="number" class="ql-custom-input" id="distCustomKm" placeholder="e.g. 16" min="0" step="0.5">
                 <span class="ql-custom-unit">km</span>
               </div>
             </div>
+
             <div class="ql-nav-row">
               <div></div>
               <button class="btn-primary ql-btn-next" id="qlNext1" disabled>Continue →</button>
             </div>
           </div>
 
-          <!-- STEP 2: Distance -->
+          <!-- STEP 2: Food & Kitchen -->
           <div class="ql-step" id="qlStep2">
-            <div class="ql-step-label">Step 2 of 4 · Distance</div>
-            <h3 class="ql-question">Estimated commute distance</h3>
-            <p class="ql-hint" id="qlDistanceHint">Select the distance range for your trip</p>
-            <div class="ql-mcq-grid three-col" id="distanceGrid">
-              <button class="ql-mcq-btn distance-btn" data-km="3" data-label="Nearby (< 5 km)">
-                <span class="ql-mcq-title">Nearby</span>
-                <span class="ql-mcq-sub">&lt; 5 km</span>
+            <div class="ql-step-label">Step 2 of 4 · Food &amp; Kitchen</div>
+            <h3 class="ql-question">What did your meals and cooking look like today?</h3>
+            <p class="ql-hint">Select today's main eating pattern, plus any takeout or stove cooking below</p>
+            <div class="ql-mcq-grid" id="foodGrid">
+              <button class="ql-mcq-btn food-btn" data-key="diet_vegan" data-amount="1" data-unit="day" data-label="Plant-Based / Vegan">
+                <span class="ql-mcq-title">Plant-Based</span>
+                <span class="ql-mcq-sub">No meat, eggs, or dairy</span>
               </button>
-              <button class="ql-mcq-btn distance-btn" data-km="12" data-label="Medium (5–20 km)">
-                <span class="ql-mcq-title">Medium</span>
-                <span class="ql-mcq-sub">5 – 20 km</span>
+              <button class="ql-mcq-btn food-btn" data-key="diet_vegetarian" data-amount="1" data-unit="day" data-label="Vegetarian Day">
+                <span class="ql-mcq-title">Vegetarian</span>
+                <span class="ql-mcq-sub">Veg meals with milk or paneer</span>
               </button>
-              <button class="ql-mcq-btn distance-btn" data-km="30" data-label="Far (> 20 km)">
-                <span class="ql-mcq-title">Long distance</span>
-                <span class="ql-mcq-sub">&gt; 20 km</span>
+              <button class="ql-mcq-btn food-btn" data-key="diet_pescatarian" data-amount="1" data-unit="day" data-label="Veg + Fish">
+                <span class="ql-mcq-title">Veg + Fish</span>
+                <span class="ql-mcq-sub">Plant-based &amp; seafood</span>
+              </button>
+              <button class="ql-mcq-btn food-btn" data-key="diet_medium_meat" data-amount="1" data-unit="day" data-label="Mixed / Chicken &amp; Eggs">
+                <span class="ql-mcq-title">Mixed / Poultry</span>
+                <span class="ql-mcq-sub">Includes chicken or eggs</span>
+              </button>
+              <button class="ql-mcq-btn food-btn" data-key="diet_heavy_meat" data-amount="1" data-unit="day" data-label="Meat-Heavy Day">
+                <span class="ql-mcq-title">Red Meat Heavy</span>
+                <span class="ql-mcq-sub">Mutton or meat at most meals</span>
+              </button>
+              <button class="ql-mcq-btn food-btn" data-key="meal_vegetarian" data-amount="1" data-unit="meal" data-label="Light / Minimal Meals">
+                <span class="ql-mcq-title">Light / Minimal</span>
+                <span class="ql-mcq-sub">Fasting or 1 light veg meal</span>
               </button>
             </div>
-            <div class="ql-custom-row">
-              <button class="ql-custom-toggle" id="btnShowDistCustom">Enter exact distance</button>
-              <div class="ql-custom-input-wrap hidden" id="distCustomWrap">
-                <input type="number" class="ql-custom-input" id="distCustomKm" placeholder="e.g. 22" min="0">
-                <span class="ql-custom-unit">km</span>
-              </div>
+
+            <div class="ql-subquestion-label">Did any of these apply today? (optional · select all that fit)</div>
+            <div class="ql-pill-row" id="foodExtrasGrid">
+              <button class="ql-mcq-btn ql-pill-btn food-extra-btn" type="button" data-cat="food" data-key="meal_takeout" data-amount="1" data-unit="meal" data-label="Ordered Delivery / Takeout">Ordered Delivery</button>
+              <button class="ql-mcq-btn ql-pill-btn food-extra-btn" type="button" data-cat="food" data-key="meal_restaurant" data-amount="1" data-unit="meal" data-label="Ate Out / Restaurant">Dined Out</button>
+              <button class="ql-mcq-btn ql-pill-btn food-extra-btn" type="button" data-cat="gas" data-key="lpg_hour_cooking" data-amount="1" data-unit="hours" data-label="Home Cooking (LPG ~1 hr)">LPG Stove (~1 hr)</button>
+              <button class="ql-mcq-btn ql-pill-btn food-extra-btn" type="button" data-cat="gas" data-key="electric_induction" data-amount="1" data-unit="hours" data-label="Home Cooking (Induction ~1 hr)">Induction (~1 hr)</button>
             </div>
+
             <div class="ql-nav-row">
               <button class="btn-secondary ql-btn-back" id="qlBack2">← Back</button>
               <button class="btn-primary ql-btn-next" id="qlNext2" disabled>Continue →</button>
             </div>
           </div>
 
-          <!-- STEP 3: Return Trip -->
+          <!-- STEP 3: Home Energy & Cooling -->
           <div class="ql-step" id="qlStep3">
-            <div class="ql-step-label">Step 3 of 4 · Return Route</div>
-            <h3 class="ql-question">Return commute pattern</h3>
-            <div class="ql-mcq-grid three-col" id="returnGrid">
-              <button class="ql-mcq-btn return-btn" data-multiplier="2" data-label="Yes, same route back">
-                <span class="ql-mcq-title">Round trip</span>
-                <span class="ql-mcq-sub">Same route return (2×)</span>
+            <div class="ql-step-label">Step 3 of 4 · Home Energy &amp; Cooling</div>
+            <h3 class="ql-question">How much electricity &amp; AC did you use at home?</h3>
+            <p class="ql-hint">Pick your home setup today, then choose how long the air conditioner ran</p>
+            <div class="ql-mcq-grid two-col" id="energyGrid">
+              <button class="ql-mcq-btn energy-btn" data-key="grid_standard" data-amount="1.5" data-unit="kWh" data-label="Minimal / Out Most of Day">
+                <span class="ql-mcq-title">Out Most of Day</span>
+                <span class="ql-mcq-sub">Evening lights, fan &amp; phone charge</span>
               </button>
-              <button class="ql-mcq-btn return-btn" data-multiplier="1.5" data-label="Shorter return">
-                <span class="ql-mcq-title">Shorter return</span>
-                <span class="ql-mcq-sub">Different route (1.5×)</span>
+              <button class="ql-mcq-btn energy-btn" data-key="grid_standard" data-amount="2.5" data-unit="kWh" data-label="Study / Work from Home">
+                <span class="ql-mcq-title">Study / Work from Home</span>
+                <span class="ql-mcq-sub">Lights, fan + ~6 hrs laptop &amp; Wi-Fi</span>
               </button>
-              <button class="ql-mcq-btn return-btn" data-multiplier="1" data-label="One way only">
-                <span class="ql-mcq-title">One way</span>
-                <span class="ql-mcq-sub">Single direction (1×)</span>
+              <button class="ql-mcq-btn energy-btn" data-key="grid_standard" data-amount="4" data-unit="kWh" data-label="Full Household Day">
+                <span class="ql-mcq-title">Full Household Day</span>
+                <span class="ql-mcq-sub">Fridge, TV, Wi-Fi, lights &amp; fans all day</span>
               </button>
+              <button class="ql-mcq-btn energy-btn" data-key="solar_rooftop" data-amount="4" data-unit="kWh" data-label="Rooftop Solar Home">
+                <span class="ql-mcq-title">Rooftop Solar Home</span>
+                <span class="ql-mcq-sub">Powered mainly by clean solar PV</span>
+              </button>
+            </div>
+
+            <div class="ql-subquestion-label">Air Conditioner (1.5 Ton AC) usage today</div>
+            <div class="ql-pill-row" id="acHoursGrid">
+              <button class="ql-mcq-btn ql-pill-btn ac-btn" type="button" data-hrs="0" data-label="No AC · Fans only">No AC · Fans only</button>
+              <button class="ql-mcq-btn ql-pill-btn ac-btn" type="button" data-hrs="2" data-label="Light AC (~2 hrs)">~2 hrs AC</button>
+              <button class="ql-mcq-btn ql-pill-btn ac-btn" type="button" data-hrs="4" data-label="Moderate AC (~4 hrs)">~4 hrs AC</button>
+              <button class="ql-mcq-btn ql-pill-btn ac-btn" type="button" data-hrs="8" data-label="Overnight AC (8 hrs)">~8 hrs AC</button>
+            </div>
+
+            <div class="ql-custom-row">
+              <button class="ql-custom-toggle" id="btnShowEnergyCustom" type="button">Enter exact meter kWh instead</button>
+              <div class="ql-custom-input-wrap hidden" id="energyCustomWrap">
+                <input type="number" class="ql-custom-input" id="energyCustomKwh" placeholder="e.g. 4.5" min="0" step="0.5">
+                <span class="ql-custom-unit">kWh</span>
+              </div>
             </div>
             <div class="ql-nav-row">
               <button class="btn-secondary ql-btn-back" id="qlBack3">← Back</button>
@@ -405,18 +491,46 @@
             </div>
           </div>
 
-          <!-- STEP 4: Food -->
+          <!-- STEP 4: Water, Waste & Everyday Habits -->
           <div class="ql-step" id="qlStep4">
-            <div class="ql-step-label">Step 4 of 4 · Dietary Profile</div>
-            <h3 class="ql-question">Primary diet consumed today</h3>
-            <div class="ql-mcq-grid" id="foodGrid">
-              <button class="ql-mcq-btn food-btn" data-key="meal_vegetarian" data-label="Full Vegetarian">Vegetarian</button>
-              <button class="ql-mcq-btn food-btn" data-key="meal_eggs_dairy" data-label="Eggs / Dairy">Eggs / Dairy</button>
-              <button class="ql-mcq-btn food-btn" data-key="meal_chicken" data-label="Chicken / Fish">Poultry / Fish</button>
-              <button class="ql-mcq-btn food-btn" data-key="meal_meat" data-label="Red Meat">Red Meat</button>
-              <button class="ql-mcq-btn food-btn" data-key="meal_takeout" data-label="Ordered In / Zomato">Delivery meal</button>
-              <button class="ql-mcq-btn food-btn" data-key="meal_restaurant" data-label="Ate at Restaurant">Restaurant dine-in</button>
+            <div class="ql-step-label">Step 4 of 4 · Water, Waste &amp; Shopping</div>
+            <h3 class="ql-question">Any water, waste, or shopping habits to include?</h3>
+            <p class="ql-hint">Select all that applied today — recycling &amp; composting lower your net total</p>
+            <div class="ql-mcq-grid" id="habitGrid">
+              <button class="ql-mcq-btn habit-btn" type="button" data-cat="water" data-key="shower_cold" data-amount="1" data-unit="showers" data-label="Quick / Cold Shower">
+                <span class="ql-mcq-title">Quick / Cold Shower</span>
+                <span class="ql-mcq-sub">Zero geyser power</span>
+              </button>
+              <button class="ql-mcq-btn habit-btn" type="button" data-cat="water" data-key="shower_hot" data-amount="1" data-unit="showers" data-label="Hot Geyser Shower (10+ min)">
+                <span class="ql-mcq-title">Hot Geyser Shower</span>
+                <span class="ql-mcq-sub">10+ min warm bath</span>
+              </button>
+              <button class="ql-mcq-btn habit-btn" type="button" data-cat="water" data-key="laundry_load" data-amount="1" data-unit="loads" data-label="Washing Machine Load">
+                <span class="ql-mcq-title">Laundry Load</span>
+                <span class="ql-mcq-sub">Full washer cycle</span>
+              </button>
+              <button class="ql-mcq-btn habit-btn" type="button" data-cat="waste" data-key="composted_organic" data-amount="1" data-unit="kg" data-label="Composted Kitchen Waste">
+                <span class="ql-mcq-title">Composted Scraps</span>
+                <span class="ql-mcq-sub">Diverted from landfill</span>
+              </button>
+              <button class="ql-mcq-btn habit-btn" type="button" data-cat="waste" data-key="recycled_plastic_paper" data-amount="2" data-unit="kg" data-label="Recycled Plastic / Paper">
+                <span class="ql-mcq-title">Recycled (2 kg)</span>
+                <span class="ql-mcq-sub">Earns offset credit</span>
+              </button>
+              <button class="ql-mcq-btn habit-btn" type="button" data-cat="waste" data-key="landfill_mixed" data-amount="1" data-unit="kg" data-label="Mixed Bin Trash">
+                <span class="ql-mcq-title">Mixed Trash Bag</span>
+                <span class="ql-mcq-sub">Unsegregated waste</span>
+              </button>
             </div>
+
+            <div class="ql-subquestion-label">Bought anything new today? (optional)</div>
+            <div class="ql-pill-row" id="shoppingGrid">
+              <button class="ql-mcq-btn ql-pill-btn habit-btn" type="button" data-cat="shopping" data-key="packaged_goods" data-amount="1" data-unit="items" data-label="Packaged / Online Order">Online / Packaged Order</button>
+              <button class="ql-mcq-btn ql-pill-btn habit-btn" type="button" data-cat="shopping" data-key="clothing_fast_fashion" data-amount="1" data-unit="items" data-label="New Clothing Item">New Clothing</button>
+              <button class="ql-mcq-btn ql-pill-btn habit-btn" type="button" data-cat="shopping" data-key="electronics_accessory" data-amount="1" data-unit="items" data-label="Small Electronics">Small Tech / Cable</button>
+              <button class="ql-mcq-btn ql-pill-btn" type="button" id="btnHabitNone">None / Skip extras</button>
+            </div>
+
             <div class="ql-nav-row">
               <button class="btn-secondary ql-btn-back" id="qlBack4">← Back</button>
               <button class="btn-primary ql-btn-submit" id="qlSubmit" disabled>Calculate Footprint</button>
@@ -648,7 +762,62 @@
          TAB 4: HISTORY & AUDIT LOG
          ==================================================================== -->
     <div class="tab-view" id="tabHistory">
-      
+
+      <!-- History Summary Strip -->
+      <section class="history-summary-grid" aria-label="History Summary Metrics">
+        <div class="history-stat-card">
+          <div class="history-stat-label">Logged Activities</div>
+          <div class="history-stat-val tabular-num" id="histTotalEntries">0</div>
+          <div class="history-stat-sub">Entries recorded in ledger</div>
+        </div>
+        <div class="history-stat-card">
+          <div class="history-stat-label">14-Day Footprint</div>
+          <div class="history-stat-val tabular-num" id="histTotalCo2">0.0 kg</div>
+          <div class="history-stat-sub">Total CO₂e across recent window</div>
+        </div>
+        <div class="history-stat-card">
+          <div class="history-stat-label">Top Emission Driver</div>
+          <div class="history-stat-val" id="histTopCategory">Transport</div>
+          <div class="history-stat-sub" id="histTopCategorySub">Highest share in recent logs</div>
+        </div>
+        <div class="history-stat-card">
+          <div class="history-stat-label">Milestones Unlocked</div>
+          <div class="history-stat-val tabular-num" id="histMilestonesCount">0 / 6</div>
+          <div class="history-stat-sub">Verified eco achievements</div>
+        </div>
+      </section>
+
+      <!-- Historical Analysis Graphs -->
+      <section class="dashboard-charts-grid" aria-label="Historical Carbon Analysis Graphs">
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <h4 class="chart-title">14-Day Category Emissions Analysis</h4>
+              <p class="panel-subtitle">Daily breakdown across all 7 lifestyle sources</p>
+            </div>
+            <div class="chart-range-toggles" id="historyChartModeToggle">
+              <button class="btn-range-toggle active" data-mode="stacked">Stacked</button>
+              <button class="btn-range-toggle" data-mode="cumulative">Cumulative</button>
+            </div>
+          </div>
+          <div class="chart-container-wrap history-chart-wrap">
+            <canvas id="historyStackedCanvas"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <h4 class="chart-title">Category Impact Ranking</h4>
+              <p class="panel-subtitle">Total kg CO₂e emitted by category (14-day window)</p>
+            </div>
+          </div>
+          <div class="chart-container-wrap history-chart-wrap">
+            <canvas id="historyCategoryRankCanvas"></canvas>
+          </div>
+        </div>
+      </section>
+
       <!-- Badges & Challenges -->
       <section class="gamification-grid" aria-label="Milestones and Challenges">
         
@@ -662,6 +831,7 @@
                 <p class="panel-subtitle">Verified behavioral patterns achieved</p>
               </div>
             </div>
+            <span class="trend-badge positive" id="milestonesHeaderBadge">3 / 6 Unlocked</span>
           </div>
           <div class="badges-panel" id="badgesContainer"></div>
         </div>
@@ -684,7 +854,7 @@
 
       <!-- Activity History Table -->
       <section class="panel-card" aria-label="Recent Logs">
-        <div class="panel-header">
+        <div class="panel-header history-table-header">
           <div class="panel-title-wrap">
             <span class="status-dot"></span>
             <div>
@@ -692,7 +862,23 @@
               <p class="panel-subtitle">Chronological ledger of logged activities from database</p>
             </div>
           </div>
+          <div class="history-toolbar">
+            <input type="search" class="history-search-input" id="historySearchInput" placeholder="Search activity or date..." aria-label="Search logged activities">
+            <button class="btn-secondary" id="btnExportCsv" type="button">Export CSV</button>
+          </div>
         </div>
+
+        <div class="history-filter-pills" id="historyFilterPills" role="group" aria-label="Filter activities by category">
+          <button class="history-filter-pill active" data-cat="all" type="button">All</button>
+          <button class="history-filter-pill" data-cat="transport" type="button">Transport</button>
+          <button class="history-filter-pill" data-cat="electricity" type="button">Electricity</button>
+          <button class="history-filter-pill" data-cat="food" type="button">Food</button>
+          <button class="history-filter-pill" data-cat="water" type="button">Water</button>
+          <button class="history-filter-pill" data-cat="waste" type="button">Waste</button>
+          <button class="history-filter-pill" data-cat="shopping" type="button">Shopping</button>
+          <button class="history-filter-pill" data-cat="gas" type="button">Gas</button>
+        </div>
+
         <div class="history-table-wrap">
           <table class="history-table">
             <thead>
@@ -809,7 +995,7 @@ POST   /api/recommendations   -> Delivers ranked reduction interventions
   <script src="js/carbon-calc.js"></script>
   <script src="js/mock-data.js"></script>
   <script src="js/ai-engine.js"></script>
-  <script src="js/charts.js"></script>
-  <script type="module" src="js/app.js"></script>
+  <script src="js/charts.js?v=apple5"></script>
+  <script type="module" src="js/app.js?v=apple5"></script>
 </body>
 </html>

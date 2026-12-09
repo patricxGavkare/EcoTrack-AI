@@ -9,6 +9,7 @@ import { API } from './api.js';
 import {
   showToast,
   renderKPIs,
+  renderHistorySummary,
   renderActivityTable,
   renderTodayMiniList,
   updateFuturePredictions,
@@ -69,6 +70,18 @@ export function setupEventListeners() {
   // 1. Setup Modals and Profile Dropdowns
   setupModalEvents(switchTab);
 
+  // 1b. Light / Dark Theme Toggle (Apple Light default)
+  const btnThemeToggle = document.getElementById('btnThemeToggle');
+  btnThemeToggle?.addEventListener('click', () => {
+    const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    const next = current === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    Storage.set('ecotrack_theme', next);
+    if (window.CarbonCharts && typeof window.CarbonCharts.refreshTheme === 'function') {
+      window.CarbonCharts.refreshTheme();
+    }
+  });
+
   // 2. Time Range Toggle (7D / 14D)
   document.querySelectorAll('.btn-range-toggle').forEach(btn => {
     btn.addEventListener('click', (e) => {
@@ -111,6 +124,61 @@ export function setupEventListeners() {
   DOM.btnQuickLogTab?.addEventListener('click', () => switchTab('logger'));
   DOM.btnViewFullHistory?.addEventListener('click', () => switchTab('history'));
 
+  // 4b. History Filter Pills, Search, Chart Mode & CSV Export
+  DOM.historyFilterPills?.addEventListener('click', (e) => {
+    const pill = e.target.closest('.history-filter-pill');
+    if (!pill) return;
+    DOM.historyFilterPills.querySelectorAll('.history-filter-pill').forEach(p => p.classList.remove('active'));
+    pill.classList.add('active');
+    AppState.historyFilterCategory = pill.dataset.cat || 'all';
+    renderActivityTable();
+  });
+
+  DOM.historySearchInput?.addEventListener('input', (e) => {
+    AppState.historySearchQuery = e.target.value || '';
+    renderActivityTable();
+  });
+
+  document.getElementById('historyChartModeToggle')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.btn-range-toggle');
+    if (!btn) return;
+    document.querySelectorAll('#historyChartModeToggle .btn-range-toggle').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    AppState.historyChartMode = btn.dataset.mode || 'stacked';
+    if (window.CarbonCharts && typeof window.CarbonCharts.renderHistoryStackedChart === 'function') {
+      window.CarbonCharts.renderHistoryStackedChart(AppState.history, AppState.historyChartMode);
+    }
+  });
+
+  DOM.btnExportCsv?.addEventListener('click', () => {
+    const rows = AppState.activities || [];
+    const header = ['Date', 'Time', 'Category', 'Activity', 'Amount', 'Unit', 'CO2e_kg', 'Period'];
+    const csvLines = [header.join(',')];
+    rows.forEach(a => {
+      const vals = [
+        a.date || '',
+        a.time || '',
+        a.category || '',
+        (a.activityName || a.subTypeLabel || a.subType || '').replace(/"/g, '""'),
+        a.amount ?? '',
+        a.unit || '',
+        typeof a.co2e === 'number' ? a.co2e.toFixed(3) : (a.co2e || 0),
+        a.period || 'daily'
+      ].map(v => `"${v}"`);
+      csvLines.push(vals.join(','));
+    });
+    const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'ecotrack_activity_log.csv';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast('Exported activity ledger to CSV.');
+  });
+
   // 5. Activity Table Deletion Delegation
   DOM.activityTableBody?.addEventListener('click', async (e) => {
     const btn = e.target.closest('.btn-delete-activity');
@@ -143,6 +211,7 @@ export function setupEventListeners() {
       await refreshSummaryAndCharts();
     } else {
       renderKPIs();
+      renderHistorySummary();
       renderActivityTable();
       renderTodayMiniList();
     }

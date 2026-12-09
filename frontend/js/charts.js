@@ -8,38 +8,77 @@ const CarbonCharts = {
   categoryDonut: null,
   trendChart: null,
   predictionChart: null,
+  historyStackedChart: null,
+  historyRankChart: null,
+  lastHistory: null,
+  lastTimeRange: 7,
+  lastHistoryMode: 'stacked',
+  lastPredictionData: null,
 
-  // Color tokens
+  // Apple System Color Tokens
   colors: {
-    transport: '#10b981',    // Emerald
-    electricity: '#f59e0b',  // Amber
-    food: '#3b82f6',         // Blue
-    water: '#06b6d4',        // Cyan
-    waste: '#8b5cf6',        // Purple
-    shopping: '#ec4899',     // Pink
-    gas: '#ef4444',          // Red
-    targetLine: '#34d399',   // Light Mint
-    nationalLine: '#f97316', // Orange
-    textPrimary: '#e2e8f0',
-    textMuted: '#94a3b8',
-    gridLines: 'rgba(255, 255, 255, 0.08)'
+    transport: '#34c759',    // Apple Green
+    electricity: '#ff9f0a',  // Apple Orange
+    food: '#0071e3',         // Apple Blue
+    water: '#5ac8fa',        // Apple Teal
+    waste: '#af52de',        // Apple Purple
+    shopping: '#ff2d55',     // Apple Pink
+    gas: '#ff3b30',          // Apple Red
+    targetLine: '#34c759',
+    nationalLine: '#ff9f0a',
+    textPrimary: '#1d1d1f',
+    textMuted: '#6e6e73',
+    gridLines: 'rgba(0, 0, 0, 0.06)'
+  },
+
+  getThemeTokens() {
+    const isLight = document.documentElement.getAttribute('data-theme') !== 'dark';
+    return {
+      isLight,
+      textPrimary: isLight ? '#1d1d1f' : '#f5f5f7',
+      textMuted: isLight ? '#6e6e73' : '#86868b',
+      gridLines: isLight ? 'rgba(0, 0, 0, 0.06)' : 'rgba(255, 255, 255, 0.08)',
+      donutBorder: isLight ? '#ffffff' : '#161617',
+      tooltipBg: isLight ? 'rgba(255, 255, 255, 0.96)' : 'rgba(29, 29, 31, 0.96)',
+      tooltipTitle: isLight ? '#1d1d1f' : '#f5f5f7',
+      tooltipBody: isLight ? '#424245' : '#a1a1a6',
+      tooltipBorder: isLight ? 'rgba(0, 0, 0, 0.1)' : 'rgba(255, 255, 255, 0.14)'
+    };
+  },
+
+  refreshTheme() {
+    if (this.lastHistory) {
+      this.renderCategoryDonut(this.lastHistory);
+      this.renderTrendChart(this.lastHistory, this.lastTimeRange || 7);
+      this.renderHistoryStackedChart(this.lastHistory, this.lastHistoryMode || 'stacked');
+      this.renderHistoryRankChart(this.lastHistory);
+    }
+    if (this.lastPredictionData) {
+      this.renderPredictionChart(this.lastPredictionData);
+    }
   },
 
   /**
-   * Initialize all 3 Chart.js instances
+   * Initialize all Chart.js instances
    */
   init(history, predictionData) {
+    this.lastHistory = history;
+    this.lastPredictionData = predictionData;
     this.renderCategoryDonut(history);
     this.renderTrendChart(history);
     this.renderPredictionChart(predictionData);
+    this.renderHistoryStackedChart(history, this.lastHistoryMode || 'stacked');
+    this.renderHistoryRankChart(history);
   },
 
   /**
    * 1. Donut Chart: 7-Category Breakdown
    */
   renderCategoryDonut(history) {
+    this.lastHistory = history;
     const ctx = document.getElementById('categoryDonutCanvas');
     if (!ctx) return;
+    const t = this.getThemeTokens();
 
     // Aggregate category totals from recent history (last 7 days)
     const recent7 = history.slice(-7);
@@ -100,9 +139,9 @@ const CarbonCharts = {
         datasets: [{
           data: dataValues,
           backgroundColor: bgColors,
-          borderColor: '#0b1912',
+          borderColor: t.donutBorder,
           borderWidth: 3,
-          hoverOffset: 8
+          hoverOffset: 10
         }]
       },
       options: {
@@ -112,22 +151,26 @@ const CarbonCharts = {
           legend: {
             position: 'right',
             labels: {
-              color: this.colors.textPrimary,
+              color: t.textPrimary,
+              usePointStyle: true,
+              pointStyle: 'circle',
               font: {
-                family: "'Inter', sans-serif",
-                size: 11
+                family: "'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Inter', sans-serif",
+                size: 12,
+                weight: '500'
               },
-              boxWidth: 12,
-              padding: 12
+              boxWidth: 10,
+              padding: 14
             }
           },
           tooltip: {
-            backgroundColor: '#0f291c',
-            titleColor: '#34d399',
-            bodyColor: '#ffffff',
-            borderColor: 'rgba(52, 211, 153, 0.3)',
+            backgroundColor: t.tooltipBg,
+            titleColor: t.tooltipTitle,
+            bodyColor: t.tooltipBody,
+            borderColor: t.tooltipBorder,
             borderWidth: 1,
-            padding: 10,
+            padding: 12,
+            cornerRadius: 10,
             callbacks: {
               label: function(context) {
                 const total = context.dataset.data.reduce((a, b) => a + b, 0);
@@ -138,7 +181,7 @@ const CarbonCharts = {
             }
           }
         },
-        cutout: '68%'
+        cutout: '72%'
       }
     });
   },
@@ -147,8 +190,11 @@ const CarbonCharts = {
    * 2. Weekly & Monthly Emission Trend (Bar + Baseline Reference lines)
    */
   renderTrendChart(history, timeRange = 7) {
+    this.lastHistory = history;
+    this.lastTimeRange = timeRange;
     const ctx = document.getElementById('trendChartCanvas');
     if (!ctx) return;
+    const t = this.getThemeTokens();
 
     const slice = history.slice(-timeRange);
     const labels = slice.map(d => {
@@ -180,7 +226,9 @@ const CarbonCharts = {
             label: 'Daily Footprint (kg CO₂e)',
             data: values,
             backgroundColor: barColors,
-            borderRadius: 6,
+            borderRadius: 8,
+            borderSkipped: false,
+            barPercentage: 0.62,
             order: 2
           },
           {
@@ -212,13 +260,14 @@ const CarbonCharts = {
         maintainAspectRatio: false,
         scales: {
           x: {
-            grid: { color: this.colors.gridLines },
-            ticks: { color: this.colors.textMuted }
+            grid: { color: t.gridLines, drawBorder: false },
+            ticks: { color: t.textMuted, font: { family: "'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Inter', sans-serif", size: 11 } }
           },
           y: {
-            grid: { color: this.colors.gridLines },
+            grid: { color: t.gridLines, drawBorder: false },
             ticks: {
-              color: this.colors.textMuted,
+              color: t.textMuted,
+              font: { family: "'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Inter', sans-serif", size: 11 },
               callback: val => `${val} kg`
             },
             suggestedMax: 14
@@ -228,16 +277,20 @@ const CarbonCharts = {
           legend: {
             position: 'top',
             labels: {
-              color: this.colors.textPrimary,
-              boxWidth: 14,
-              font: { family: "'Inter', sans-serif", size: 11 }
+              color: t.textPrimary,
+              usePointStyle: true,
+              boxWidth: 10,
+              font: { family: "'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Inter', sans-serif", size: 11.5, weight: '500' }
             }
           },
           tooltip: {
-            backgroundColor: '#0f291c',
-            titleColor: '#34d399',
-            borderColor: 'rgba(52, 211, 153, 0.3)',
+            backgroundColor: t.tooltipBg,
+            titleColor: t.tooltipTitle,
+            bodyColor: t.tooltipBody,
+            borderColor: t.tooltipBorder,
             borderWidth: 1,
+            padding: 12,
+            cornerRadius: 10,
             callbacks: {
               label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y} kg CO₂e`
             }
@@ -252,11 +305,20 @@ const CarbonCharts = {
    * Shows Baseline Business-As-Usual vs AI-Optimized trajectory
    */
   renderPredictionChart(predData) {
+    this.lastPredictionData = predData;
     const ctx = document.getElementById('predictionChartCanvas');
     if (!ctx) return;
+    const t = this.getThemeTokens();
 
     if (this.predictionChart) {
       this.predictionChart.destroy();
+    }
+
+    const canvasCtx = ctx.getContext('2d');
+    const ecoGrad = canvasCtx ? canvasCtx.createLinearGradient(0, 0, 0, 260) : 'rgba(16, 185, 129, 0.22)';
+    if (canvasCtx && typeof ecoGrad !== 'string') {
+      ecoGrad.addColorStop(0, 'rgba(16, 185, 129, 0.34)');
+      ecoGrad.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
     }
 
     this.predictionChart = new Chart(ctx, {
@@ -274,19 +336,19 @@ const CarbonCharts = {
             pointBackgroundColor: '#f59e0b',
             pointRadius: 4,
             fill: true,
-            tension: 0.3
+            tension: 0.35
           },
           {
             label: 'AI-Guided Forecast (With Habits Adopted)',
             data: predData.optimizedForecast,
             borderColor: '#10b981',
-            backgroundColor: 'rgba(16, 185, 129, 0.22)',
+            backgroundColor: ecoGrad,
             borderWidth: 3,
             pointBackgroundColor: '#10b981',
             pointHoverRadius: 6,
             pointRadius: 4,
             fill: true,
-            tension: 0.3
+            tension: 0.35
           }
         ]
       },
@@ -295,13 +357,14 @@ const CarbonCharts = {
         maintainAspectRatio: false,
         scales: {
           x: {
-            grid: { color: this.colors.gridLines },
-            ticks: { color: this.colors.textMuted }
+            grid: { color: t.gridLines },
+            ticks: { color: t.textMuted, font: { family: "'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Inter', sans-serif", size: 11 } }
           },
           y: {
-            grid: { color: this.colors.gridLines },
+            grid: { color: t.gridLines },
             ticks: {
-              color: this.colors.textMuted,
+              color: t.textMuted,
+              font: { family: "'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Inter', sans-serif", size: 11 },
               callback: val => `${val} kg`
             },
             suggestedMin: 1.0,
@@ -312,16 +375,20 @@ const CarbonCharts = {
           legend: {
             position: 'top',
             labels: {
-              color: this.colors.textPrimary,
-              boxWidth: 14,
-              font: { family: "'Inter', sans-serif", size: 11 }
+              color: t.textPrimary,
+              usePointStyle: true,
+              boxWidth: 10,
+              font: { family: "'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Inter', sans-serif", size: 11.5, weight: '500' }
             }
           },
           tooltip: {
-            backgroundColor: '#0f291c',
-            titleColor: '#34d399',
-            borderColor: 'rgba(52, 211, 153, 0.3)',
+            backgroundColor: t.tooltipBg,
+            titleColor: t.tooltipTitle,
+            bodyColor: t.tooltipBody,
+            borderColor: t.tooltipBorder,
             borderWidth: 1,
+            padding: 12,
+            cornerRadius: 10,
             callbacks: {
               label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y} kg CO₂e/day`
             }
@@ -335,6 +402,7 @@ const CarbonCharts = {
    * Update future prediction chart in real time when user tweaks What-If sliders
    */
   updatePrediction(predData) {
+    this.lastPredictionData = predData;
     if (!this.predictionChart) {
       this.renderPredictionChart(predData);
       return;
@@ -346,6 +414,221 @@ const CarbonCharts = {
   },
 
   /**
+   * 4. History Tab: 14-Day Stacked Category Analysis or Cumulative Curve
+   */
+  renderHistoryStackedChart(history, mode = 'stacked') {
+    this.lastHistory = history;
+    this.lastHistoryMode = mode;
+    const ctx = document.getElementById('historyStackedCanvas');
+    if (!ctx) return;
+    const t = this.getThemeTokens();
+
+    const slice = (history || []).slice(-14);
+    const labels = slice.map(d => {
+      const parts = (d.date || '').split('-');
+      return parts.length === 3 ? `${parts[1]}/${parts[2]}` : d.date;
+    });
+
+    if (this.historyStackedChart) {
+      this.historyStackedChart.destroy();
+    }
+
+    if (mode === 'cumulative') {
+      let running = 0;
+      const cumulativeVals = slice.map(d => {
+        running += (d.total || 0);
+        return parseFloat(running.toFixed(2));
+      });
+      const targetCumulative = slice.map((_, idx) => parseFloat(((idx + 1) * MockData.benchmarks.globalParisTarget).toFixed(2)));
+
+      this.historyStackedChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Cumulative Emissions (kg CO₂e)',
+              data: cumulativeVals,
+              borderColor: this.colors.food,
+              backgroundColor: 'rgba(0, 113, 227, 0.14)',
+              borderWidth: 3,
+              pointRadius: 3.5,
+              pointBackgroundColor: this.colors.food,
+              fill: true,
+              tension: 0.3
+            },
+            {
+              label: 'Paris Cumulative Budget',
+              data: targetCumulative,
+              borderColor: this.colors.targetLine,
+              borderWidth: 2,
+              borderDash: [5, 5],
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { grid: { color: t.gridLines }, ticks: { color: t.textMuted, font: { size: 11 } } },
+            y: {
+              grid: { color: t.gridLines },
+              ticks: { color: t.textMuted, font: { size: 11 }, callback: v => `${v} kg` }
+            }
+          },
+          plugins: {
+            legend: { position: 'top', labels: { color: t.textPrimary, usePointStyle: true, boxWidth: 10, font: { size: 12 } } },
+            tooltip: {
+              backgroundColor: t.tooltipBg,
+              titleColor: t.tooltipTitle,
+              bodyColor: t.tooltipBody,
+              borderColor: t.tooltipBorder,
+              borderWidth: 1,
+              padding: 12,
+              cornerRadius: 10,
+              callbacks: { label: c => ` ${c.dataset.label}: ${c.parsed.y} kg CO₂e` }
+            }
+          }
+        }
+      });
+      return;
+    }
+
+    const catDefs = [
+      { key: 'transport', label: 'Transport', color: this.colors.transport },
+      { key: 'electricity', label: 'Electricity', color: this.colors.electricity },
+      { key: 'food', label: 'Food', color: this.colors.food },
+      { key: 'gas', label: 'Gas', color: this.colors.gas },
+      { key: 'water', label: 'Water', color: this.colors.water },
+      { key: 'waste', label: 'Waste', color: this.colors.waste },
+      { key: 'shopping', label: 'Shopping', color: this.colors.shopping }
+    ];
+
+    const datasets = catDefs.map(c => ({
+      label: c.label,
+      data: slice.map(d => parseFloat((d[c.key] || 0).toFixed(2))),
+      backgroundColor: c.color,
+      borderRadius: 4,
+      barPercentage: 0.68
+    }));
+
+    this.historyStackedChart = new Chart(ctx, {
+      type: 'bar',
+      data: { labels, datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { stacked: true, grid: { color: t.gridLines }, ticks: { color: t.textMuted, font: { size: 11 } } },
+          y: {
+            stacked: true,
+            grid: { color: t.gridLines },
+            ticks: { color: t.textMuted, font: { size: 11 }, callback: v => `${v} kg` }
+          }
+        },
+        plugins: {
+          legend: {
+            position: 'top',
+            labels: { color: t.textPrimary, usePointStyle: true, boxWidth: 9, padding: 10, font: { size: 11.5 } }
+          },
+          tooltip: {
+            backgroundColor: t.tooltipBg,
+            titleColor: t.tooltipTitle,
+            bodyColor: t.tooltipBody,
+            borderColor: t.tooltipBorder,
+            borderWidth: 1,
+            padding: 12,
+            cornerRadius: 10,
+            callbacks: { label: c => ` ${c.dataset.label}: ${c.parsed.y} kg CO₂e` }
+          }
+        }
+      }
+    });
+  },
+
+  /**
+   * 5. History Tab: Horizontal Category Impact Ranking
+   */
+  renderHistoryRankChart(history) {
+    this.lastHistory = history;
+    const ctx = document.getElementById('historyCategoryRankCanvas');
+    if (!ctx) return;
+    const t = this.getThemeTokens();
+
+    const slice = (history || []).slice(-14);
+    const items = [
+      { key: 'transport', label: 'Transportation', color: this.colors.transport, total: 0 },
+      { key: 'electricity', label: 'Electricity', color: this.colors.electricity, total: 0 },
+      { key: 'food', label: 'Food & Diet', color: this.colors.food, total: 0 },
+      { key: 'gas', label: 'Cooking / Gas', color: this.colors.gas, total: 0 },
+      { key: 'water', label: 'Water Usage', color: this.colors.water, total: 0 },
+      { key: 'waste', label: 'Waste Mgmt', color: this.colors.waste, total: 0 },
+      { key: 'shopping', label: 'Shopping', color: this.colors.shopping, total: 0 }
+    ];
+
+    slice.forEach(d => {
+      items.forEach(it => { it.total += Math.max(0, d[it.key] || 0); });
+    });
+
+    items.sort((a, b) => b.total - a.total);
+    const grandTotal = items.reduce((s, x) => s + x.total, 0);
+
+    if (this.historyRankChart) {
+      this.historyRankChart.destroy();
+    }
+
+    this.historyRankChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: items.map(i => i.label),
+        datasets: [{
+          label: '14-Day Total (kg CO₂e)',
+          data: items.map(i => parseFloat(i.total.toFixed(1))),
+          backgroundColor: items.map(i => i.color),
+          borderRadius: 6,
+          barThickness: 18
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: {
+            grid: { color: t.gridLines },
+            ticks: { color: t.textMuted, font: { size: 11 }, callback: v => `${v} kg` }
+          },
+          y: {
+            grid: { display: false },
+            ticks: { color: t.textPrimary, font: { size: 12, weight: '500' } }
+          }
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: t.tooltipBg,
+            titleColor: t.tooltipTitle,
+            bodyColor: t.tooltipBody,
+            borderColor: t.tooltipBorder,
+            borderWidth: 1,
+            padding: 12,
+            cornerRadius: 10,
+            callbacks: {
+              label: c => {
+                const val = c.parsed.x;
+                const pct = grandTotal > 0 ? ((val / grandTotal) * 100).toFixed(1) : '0.0';
+                return ` ${val} kg CO₂e (${pct}% of total)`;
+              }
+            }
+          }
+        }
+      }
+    });
+  },
+
+  /**
    * Resize all charts cleanly when tab views switch
    */
   resizeAll() {
@@ -353,6 +636,8 @@ const CarbonCharts = {
       if (this.categoryDonut) this.categoryDonut.resize();
       if (this.trendChart) this.trendChart.resize();
       if (this.predictionChart) this.predictionChart.resize();
+      if (this.historyStackedChart) this.historyStackedChart.resize();
+      if (this.historyRankChart) this.historyRankChart.resize();
     }, 50);
   }
 };

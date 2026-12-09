@@ -21,17 +21,27 @@ export const AppState = {
   factors: null,
   config: null,
   isOnline: false,
-  isSampleData: false
+  isSampleData: false,
+  historyFilterCategory: 'all',
+  historySearchQuery: '',
+  historyChartMode: 'stacked'
 };
 
 export const QL = {
   step: 1,
   transport: { key: null, val: null, factor: 0, label: '' },
-  distance: { km: 0, label: '' },
-  returnMultiplier: { val: 1, label: '' },
-  food: { key: null, val: null, co2: 0, label: '' },
+  distance: { km: null, label: '' },
+  food: { key: null, val: null, amount: 1, unit: 'day', co2: 0, label: '' },
+  foodExtras: [],
+  energy: { key: null, amount: 0, unit: 'kWh', co2: 0, label: '' },
+  acHours: { hrs: 0, co2: 0, label: 'No AC · Fans only' },
+  habits: [],
+  habitsNone: false,
   totalTransportCO2: 0,
   totalFoodCO2: 0,
+  totalGasCO2: 0,
+  totalEnergyCO2: 0,
+  totalHabitCO2: 0,
   grandTotal: 0
 };
 
@@ -102,6 +112,15 @@ export function initDOM() {
     badgesContainer: document.getElementById('badgesContainer'),
     challengesContainer: document.getElementById('challengesContainer'),
     activityTableBody: document.getElementById('activityTableBody'),
+    histTotalEntries: document.getElementById('histTotalEntries'),
+    histTotalCo2: document.getElementById('histTotalCo2'),
+    histTopCategory: document.getElementById('histTopCategory'),
+    histTopCategorySub: document.getElementById('histTopCategorySub'),
+    histMilestonesCount: document.getElementById('histMilestonesCount'),
+    milestonesHeaderBadge: document.getElementById('milestonesHeaderBadge'),
+    historySearchInput: document.getElementById('historySearchInput'),
+    historyFilterPills: document.getElementById('historyFilterPills'),
+    btnExportCsv: document.getElementById('btnExportCsv'),
     toastContainer: document.getElementById('toastContainer'),
 
     // Apple Tab Navigation Elements

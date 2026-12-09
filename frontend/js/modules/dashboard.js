@@ -197,19 +197,76 @@ export async function renderAIRecommendations() {
 export function renderBadges() {
   if (!DOM.badgesContainer) return;
   DOM.badgesContainer.innerHTML = '';
+  let unlockedCount = 0;
+
   AppState.badges.forEach(b => {
+    if (b.status === 'unlocked') unlockedCount += 1;
     const card = document.createElement('div');
     card.className = `badge-card ${b.status}`;
     card.innerHTML = `
-      <div style="display: flex; align-items: center; justify-content: space-between;">
+      <div class="badge-card-top">
         <span class="cat-dot ${b.category || 'transport'}"></span>
-        <span style="font-size: 0.68rem; font-family: var(--font-mono); color: var(--text-muted);">${b.status === 'unlocked' ? 'Unlocked' : 'In Progress'}</span>
+        <span class="badge-status-pill ${b.status === 'unlocked' ? 'unlocked' : ''}">
+          ${b.status === 'unlocked' ? '✓ Unlocked' : 'In Progress'}
+        </span>
       </div>
       <div class="badge-name">${b.title}</div>
       <div class="badge-desc">${b.description}</div>
     `;
     DOM.badgesContainer.appendChild(card);
   });
+
+  if (DOM.milestonesHeaderBadge) {
+    DOM.milestonesHeaderBadge.textContent = `${unlockedCount} / ${AppState.badges.length} Unlocked`;
+  }
+  if (DOM.histMilestonesCount) {
+    DOM.histMilestonesCount.textContent = `${unlockedCount} / ${AppState.badges.length}`;
+  }
+}
+
+/**
+ * Render History Summary Strip Metrics
+ */
+export function renderHistorySummary() {
+  const acts = AppState.activities || [];
+  const hist = (AppState.history || []).slice(-14);
+
+  if (DOM.histTotalEntries) {
+    DOM.histTotalEntries.textContent = String(acts.length);
+  }
+
+  const total14 = hist.reduce((s, d) => s + (typeof d.total === 'number' ? d.total : (parseFloat(d.total) || 0)), 0);
+  if (DOM.histTotalCo2) {
+    DOM.histTotalCo2.textContent = `${total14.toFixed(1)} kg`;
+  }
+
+  const catTotals = { transport: 0, electricity: 0, food: 0, water: 0, waste: 0, shopping: 0, gas: 0 };
+  hist.forEach(d => {
+    Object.keys(catTotals).forEach(k => {
+      catTotals[k] += Math.max(0, d[k] || 0);
+    });
+  });
+
+  let topKey = 'transport';
+  let topVal = -1;
+  Object.entries(catTotals).forEach(([k, v]) => {
+    if (v > topVal) {
+      topVal = v;
+      topKey = k;
+    }
+  });
+
+  const catMeta = (window.CarbonCalc && window.CarbonCalc.categoriesMeta)
+    ? window.CarbonCalc.categoriesMeta[topKey] || { name: topKey }
+    : { name: topKey };
+  const pct = total14 > 0 ? Math.round((topVal / total14) * 100) : 0;
+
+  if (DOM.histTopCategory) {
+    DOM.histTopCategory.textContent = catMeta.name;
+  }
+  if (DOM.histTopCategorySub) {
+    DOM.histTopCategorySub.textContent = `${topVal.toFixed(1)} kg (${pct}% of 14d total)`;
+  }
 }
 
 /**
@@ -249,7 +306,29 @@ export function renderActivityTable() {
   if (!DOM.activityTableBody) return;
   DOM.activityTableBody.innerHTML = '';
 
-  AppState.activities.slice(0, 10).forEach(act => {
+  const catFilter = AppState.historyFilterCategory || 'all';
+  const query = (AppState.historySearchQuery || '').trim().toLowerCase();
+
+  const filtered = (AppState.activities || []).filter(act => {
+    if (catFilter !== 'all' && act.category !== catFilter) return false;
+    if (query) {
+      const catMeta = (window.CarbonCalc && window.CarbonCalc.categoriesMeta)
+        ? window.CarbonCalc.categoriesMeta[act.category] || { name: act.category }
+        : { name: act.category };
+      const haystack = `${act.date || ''} ${act.category || ''} ${catMeta.name || ''} ${act.activityName || ''} ${act.subTypeLabel || ''} ${act.subType || ''}`.toLowerCase();
+      if (!haystack.includes(query)) return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td colspan="7" class="history-empty-state">No logged activities match the selected filter.</td>`;
+    DOM.activityTableBody.appendChild(tr);
+    return;
+  }
+
+  filtered.slice(0, 50).forEach(act => {
     const tr = document.createElement('tr');
 
     const catMeta = (window.CarbonCalc && window.CarbonCalc.categoriesMeta)
@@ -257,17 +336,17 @@ export function renderActivityTable() {
       : { name: act.category };
 
     const monthlyBadge = act.period === 'monthly'
-      ? `<span class="trend-badge" style="font-size: 0.65rem; padding: 1px 5px; margin-left: 6px;">monthly</span>`
+      ? `<span class="trend-badge" style="font-size: 0.72rem; padding: 2px 7px; margin-left: 6px;">monthly</span>`
       : '';
 
     const syncBadge = act.syncPending
-      ? `<span class="trend-badge" style="color: var(--accent-amber); font-size: 0.65rem; padding: 1px 5px; margin-left: 6px;">pending sync</span>`
+      ? `<span class="trend-badge" style="color: var(--accent-amber); font-size: 0.72rem; padding: 2px 7px; margin-left: 6px;">pending sync</span>`
       : '';
 
     const co2Val = typeof act.co2e === 'number' ? act.co2e : (parseFloat(act.co2e) || 0);
 
     tr.innerHTML = `
-      <td>${act.date || ''} <span style="color: var(--text-muted); font-size: 0.72rem;">${act.time || ''}</span></td>
+      <td>${act.date || ''} <span style="color: var(--text-muted); font-size: 0.8rem;">${act.time || ''}</span></td>
       <td>
         <span class="cat-pill">
           <span class="cat-dot ${act.category}"></span>
@@ -276,7 +355,7 @@ export function renderActivityTable() {
       </td>
       <td style="font-weight: 500; color: var(--text-primary);">${act.activityName || act.subTypeLabel || act.subType || ''}${monthlyBadge}${syncBadge}</td>
       <td>${act.amount} ${act.unit || ''}</td>
-      <td style="color: ${co2Val <= 0 ? 'var(--accent-mint)' : 'var(--text-primary)'}; font-weight: 500;">
+      <td style="color: ${co2Val <= 0 ? 'var(--accent-mint)' : 'var(--text-primary)'}; font-weight: 600;">
         ${co2Val > 0 ? '+' : ''}${co2Val.toFixed(2)} kg
       </td>
       <td style="color: var(--text-secondary); font-weight: 500;">+${act.pointsEarned || 10}</td>
@@ -327,7 +406,7 @@ export function renderTodayMiniList() {
           <div style="font-size: 0.7rem; color: var(--text-muted); font-family: var(--font-mono);">${act.amount} ${act.unit || ''} • ${act.time || ''}</div>
         </div>
       </div>
-      <div class="today-log-co2 tabular-num">+${co2Val.toFixed(2)} kg</div>
+      <div class="today-log-co2 tabular-num"${co2Val < 0 ? ' style="color: var(--accent-green);"' : ''}>${co2Val < 0 ? '' : '+'}${co2Val.toFixed(2)} kg</div>
     `;
     DOM.todayLogsMiniList.appendChild(itemEl);
   });
@@ -510,6 +589,7 @@ export async function refreshSummaryAndCharts() {
 
   renderUserProfile();
   renderKPIs();
+  renderHistorySummary();
   renderActivityTable();
   renderTodayMiniList();
   renderAIRecommendations();
@@ -517,6 +597,8 @@ export async function refreshSummaryAndCharts() {
   if (window.CarbonCharts) {
     window.CarbonCharts.renderCategoryDonut(AppState.history);
     window.CarbonCharts.renderTrendChart(AppState.history, AppState.timeRange);
+    window.CarbonCharts.renderHistoryStackedChart(AppState.history, AppState.historyChartMode || 'stacked');
+    window.CarbonCharts.renderHistoryRankChart(AppState.history);
   }
   updateFuturePredictions();
 }
