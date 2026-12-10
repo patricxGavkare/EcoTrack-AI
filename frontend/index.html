@@ -30,7 +30,7 @@
   </script>
 
   <!-- CSS Stylesheet -->
-  <link rel="stylesheet" href="css/styles.css?v=apple5">
+  <link rel="stylesheet" href="css/styles.css?v=apple6">
   
   <!-- Chart.js library for graphs -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -70,6 +70,10 @@
         <button class="nav-segment-btn" data-tab="history">
           <span class="nav-status-dot"></span>
           <span>Log History</span>
+        </button>
+        <button class="nav-segment-btn" data-tab="leaderboard">
+          <span class="nav-status-dot"></span>
+          <span>Leaderboard</span>
         </button>
       </nav>
 
@@ -118,6 +122,9 @@
             </button>
             <button class="pdc-icon-box" data-tab-target="history">
               <span class="pdc-box-label">History</span>
+            </button>
+            <button class="pdc-icon-box pdc-icon-box-wide" data-tab-target="leaderboard">
+              <span class="pdc-box-label">Community Leaderboard</span>
             </button>
           </div>
 
@@ -899,6 +906,68 @@
 
     </div>
 
+    <!-- ====================================================================
+         TAB 5: COMMUNITY LEADERBOARD
+         ==================================================================== -->
+    <div class="tab-view" id="tabLeaderboard">
+
+      <!-- Editorial Intro Header -->
+      <section class="leaderboard-intro" aria-label="Community Leaderboard Overview">
+        <div class="banner-tagline">
+          <span class="status-dot green"></span>
+          <span>THE KINDNESS LEAGUE</span>
+        </div>
+        <h2 class="banner-title">Good energy is <span class="gradient-text">better together.</span></h2>
+        <p class="banner-desc">A friendly demo leaderboard celebrating consistent daily eco-actions and Green Points earned—not who has the smallest footprint.</p>
+      </section>
+
+      <!-- Current Rank Hero Card -->
+      <section class="leaderboard-rank-hero" aria-label="Your Current Community Rank">
+        <div class="leaderboard-rank-left">
+          <div class="leaderboard-trophy-badge" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+              <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+              <path d="M4 22h16"/>
+              <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+              <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+              <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="leaderboard-rank-eyebrow">YOUR CURRENT RANK</div>
+            <div class="leaderboard-rank-value tabular-num" id="leaderboardRankDisplay">#4 <span class="leaderboard-rank-total">of 8 explorers</span></div>
+            <p class="leaderboard-rank-sub" id="leaderboardRankSubtitle">Keep logging activities and adopting habits to climb the community board.</p>
+          </div>
+        </div>
+        <div class="leaderboard-rank-pills">
+          <span class="leaderboard-streak-pill tabular-num" id="leaderboardUserStreakPill">8d streak</span>
+          <span class="leaderboard-points-pill tabular-num" id="leaderboardUserPointsPill">460 pts</span>
+        </div>
+      </section>
+
+      <!-- Community Good-Doers Board -->
+      <section class="panel-card leaderboard-board-card" aria-label="Community Explorers Rankings">
+        <div class="panel-header leaderboard-board-header">
+          <div class="panel-title-wrap">
+            <span class="status-dot green"></span>
+            <div>
+              <div class="leaderboard-board-eyebrow">THIS WEEK'S EXPLORERS</div>
+              <h3 class="panel-title">Community good-doers</h3>
+            </div>
+          </div>
+          <span class="leaderboard-demo-badge">DEMO BOARD</span>
+        </div>
+
+        <div class="leaderboard-list" id="leaderboardList" role="list"></div>
+      </section>
+
+      <p class="leaderboard-footnote">
+        Demo community scores are sample peer data stored locally for comparison. Shared live leaderboards across devices require user accounts and a synchronized database.
+      </p>
+
+    </div>
+
   </main>
 
   <!-- Project Defense Guide Modal -->
@@ -996,6 +1065,6 @@ POST   /api/recommendations   -> Delivers ranked reduction interventions
   <script src="js/mock-data.js"></script>
   <script src="js/ai-engine.js"></script>
   <script src="js/charts.js?v=apple5"></script>
-  <script type="module" src="js/app.js?v=apple5"></script>
+  <script type="module" src="js/app.js?v=apple6"></script>
 </body>
 </html>

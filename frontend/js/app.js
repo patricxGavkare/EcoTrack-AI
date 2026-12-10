@@ -15,6 +15,7 @@ import {
   renderChallenges,
   renderActivityTable,
   renderTodayMiniList,
+  renderLeaderboard,
   updateFuturePredictions,
   refreshSummaryAndCharts
 } from './modules/dashboard.js';
@@ -78,6 +79,7 @@ async function init() {
   renderChallenges();
   renderActivityTable();
   renderTodayMiniList();
+  renderLeaderboard();
 
   const streakNum = document.getElementById('loggerStreakNum');
   if (streakNum) {

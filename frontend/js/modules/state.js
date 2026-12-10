@@ -12,6 +12,7 @@ export const AppState = {
   activities: [],
   badges: [],
   challenges: [],
+  leaderboardPeers: [],
   userProfile: {},
   whatIfModifiers: {
     transportReduction: 0,
@@ -129,21 +130,30 @@ export function initDOM() {
     tabLogger: document.getElementById('tabLogger'),
     tabAiSimulator: document.getElementById('tabAiSimulator'),
     tabHistory: document.getElementById('tabHistory'),
+    tabLeaderboard: document.getElementById('tabLeaderboard'),
     btnQuickLogTab: document.getElementById('btnQuickLogTab'),
     btnViewFullHistory: document.getElementById('btnViewFullHistory'),
-    todayLogsMiniList: document.getElementById('todayLogsMiniList')
+    todayLogsMiniList: document.getElementById('todayLogsMiniList'),
+
+    // Leaderboard Elements
+    leaderboardRankDisplay: document.getElementById('leaderboardRankDisplay'),
+    leaderboardRankSubtitle: document.getElementById('leaderboardRankSubtitle'),
+    leaderboardUserPointsPill: document.getElementById('leaderboardUserPointsPill'),
+    leaderboardUserStreakPill: document.getElementById('leaderboardUserStreakPill'),
+    leaderboardList: document.getElementById('leaderboardList')
   };
 
   Object.assign(DOM, elements);
 }
 
 export function initData() {
-  const mock = window.MockData || { history14Days: [], recentActivities: [], badges: [], challenges: [] };
+  const mock = window.MockData || { history14Days: [], recentActivities: [], badges: [], challenges: [], leaderboardPeers: [] };
 
   AppState.history = Storage.get('ecotrack_history', [...mock.history14Days]);
   AppState.activities = Storage.get('ecotrack_activities', [...mock.recentActivities]);
   AppState.badges = [...mock.badges];
   AppState.challenges = [...mock.challenges];
+  AppState.leaderboardPeers = [...(mock.leaderboardPeers || [])];
 
   const defaultProfile = {
     name: 'Pratik',

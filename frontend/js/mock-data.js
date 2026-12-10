@@ -202,6 +202,17 @@ const MockData = {
       rewardPoints: 80,
       co2eSaved: 3.2
     }
+  ],
+
+  // Friendly Demo Community Leaderboard Peers
+  leaderboardPeers: [
+    { id: 'peer-1', name: 'Maya Green', title: 'Forest Friend', points: 640, streakDays: 14 },
+    { id: 'peer-2', name: 'Kabir Earth', title: 'Eco Champion', points: 520, streakDays: 11 },
+    { id: 'peer-3', name: 'Riya Bloom', title: 'Mindful Mover', points: 490, streakDays: 9 },
+    { id: 'peer-4', name: 'Aarav Leaf', title: 'Fresh Starter', points: 385, streakDays: 6 },
+    { id: 'peer-5', name: 'Nisha Sun', title: 'Green Beginner', points: 310, streakDays: 5 },
+    { id: 'peer-6', name: 'Devika Woods', title: 'Solar Saver', points: 245, streakDays: 4 },
+    { id: 'peer-7', name: 'Rohan Mist', title: 'Cycle Rookie', points: 180, streakDays: 2 }
   ]
 };
 

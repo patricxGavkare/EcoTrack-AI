@@ -12,6 +12,7 @@ import {
   renderHistorySummary,
   renderActivityTable,
   renderTodayMiniList,
+  renderLeaderboard,
   updateFuturePredictions,
   refreshSummaryAndCharts
 } from './dashboard.js';
@@ -25,10 +26,15 @@ export function switchTab(tabKey) {
     'dashboard': DOM.tabDashboard,
     'logger': DOM.tabLogger,
     'ai-simulator': DOM.tabAiSimulator,
-    'history': DOM.tabHistory
+    'history': DOM.tabHistory,
+    'leaderboard': DOM.tabLeaderboard
   };
 
   if (!tabMap[tabKey]) return;
+
+  if (tabKey === 'leaderboard') {
+    renderLeaderboard();
+  }
 
   // 1. Update Segmented Nav Buttons
   document.querySelectorAll('.nav-segment-btn').forEach(btn => {

@@ -8,6 +8,15 @@ import { AppState, DOM } from './state.js';
 import { API } from './api.js';
 import { Storage } from './storage.js';
 
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /**
  * Toast notification helper
  */
@@ -49,6 +58,8 @@ export function renderUserProfile() {
   if (DOM.profilePointsTag) DOM.profilePointsTag.textContent = `${p.greenPoints || 0} pts`;
 
   if (DOM.userPointsValue) DOM.userPointsValue.textContent = p.greenPoints || 0;
+
+  renderLeaderboard();
 }
 
 /**
@@ -178,7 +189,9 @@ export async function renderAIRecommendations() {
 
       // Reward points
       AppState.userProfile.greenPoints += 30;
+      Storage.set('ecotrack_user_profile', AppState.userProfile);
       if (DOM.userPointsValue) DOM.userPointsValue.textContent = AppState.userProfile.greenPoints;
+      renderUserProfile();
 
       // Automatically boost simulator sliders slightly
       AppState.whatIfModifiers.transportReduction = Math.min(100, AppState.whatIfModifiers.transportReduction + 15);
@@ -296,6 +309,114 @@ export function renderChallenges() {
       </div>
     `;
     DOM.challengesContainer.appendChild(card);
+  });
+}
+
+/**
+ * Compute eco tier title from Green Points
+ */
+function getExplorerTitle(points) {
+  if (points >= 600) return 'Forest Friend';
+  if (points >= 500) return 'Eco Champion';
+  if (points >= 400) return 'Growing every day';
+  if (points >= 250) return 'Mindful Mover';
+  return 'Fresh Starter';
+}
+
+/**
+ * Render Community Leaderboard Tab
+ */
+export function renderLeaderboard() {
+  if (!DOM.leaderboardList) return;
+
+  const profile = AppState.userProfile || {};
+  const userPoints = Number(profile.greenPoints) || 0;
+  const userStreak = Number(profile.streakDays) || 0;
+  const userName = (profile.name || 'Pratik').trim() || 'Pratik';
+
+  const entries = (AppState.leaderboardPeers || []).map(peer => ({
+    id: peer.id,
+    name: peer.name,
+    title: peer.title,
+    points: Number(peer.points) || 0,
+    streakDays: Number(peer.streakDays) || 0,
+    isUser: false
+  }));
+
+  entries.push({
+    id: 'current-user',
+    name: userName,
+    title: getExplorerTitle(userPoints),
+    points: userPoints,
+    streakDays: userStreak,
+    isUser: true
+  });
+
+  entries.sort((a, b) => {
+    if (b.points !== a.points) return b.points - a.points;
+    if (b.streakDays !== a.streakDays) return b.streakDays - a.streakDays;
+    if (a.isUser !== b.isUser) return a.isUser ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+
+  const totalCount = entries.length;
+  const userIdx = entries.findIndex(e => e.isUser);
+  const userRank = userIdx >= 0 ? userIdx + 1 : totalCount;
+
+  if (DOM.leaderboardRankDisplay) {
+    DOM.leaderboardRankDisplay.innerHTML = `#${userRank} <span class="leaderboard-rank-total">of ${totalCount} explorers</span>`;
+  }
+
+  if (DOM.leaderboardUserPointsPill) {
+    DOM.leaderboardUserPointsPill.textContent = `${userPoints} pts`;
+  }
+
+  if (DOM.leaderboardUserStreakPill) {
+    DOM.leaderboardUserStreakPill.textContent = `${userStreak}d streak`;
+  }
+
+  if (DOM.leaderboardRankSubtitle) {
+    if (userRank === 1) {
+      DOM.leaderboardRankSubtitle.textContent = "You're leading the community board! Keep logging eco-actions to hold #1.";
+    } else {
+      const ahead = entries[userIdx - 1];
+      const gap = Math.max(0, ahead.points - userPoints);
+      DOM.leaderboardRankSubtitle.textContent = gap === 0
+        ? `Tied with ${ahead.name} — log one more activity to move into #${userRank - 1}.`
+        : `Only ${gap} pts behind ${ahead.name} — keep logging activities to climb the community board.`;
+    }
+  }
+
+  DOM.leaderboardList.innerHTML = '';
+  entries.forEach((entry, idx) => {
+    const rank = idx + 1;
+    const initial = entry.name.charAt(0).toUpperCase() || 'E';
+    const displayName = entry.isUser ? `You — ${entry.name}` : entry.name;
+    const subtitle = entry.streakDays > 0
+      ? `${entry.title} · ${entry.streakDays}d streak`
+      : entry.title;
+
+    const rankClass = rank <= 3 ? ` rank-top-${rank}` : '';
+    const row = document.createElement('div');
+    row.className = `leaderboard-row${entry.isUser ? ' is-user' : ''}${rankClass}`;
+    row.innerHTML = `
+      <div class="leaderboard-row-left">
+        <span class="leaderboard-rank-num tabular-num">${rank}</span>
+        <span class="leaderboard-avatar" aria-hidden="true">${escapeHtml(initial)}</span>
+        <div class="leaderboard-person">
+          <div class="leaderboard-name">
+            <span>${escapeHtml(displayName)}</span>
+            ${entry.isUser ? '<span class="leaderboard-you-tag">You</span>' : ''}
+          </div>
+          <div class="leaderboard-role">${escapeHtml(subtitle)}</div>
+        </div>
+      </div>
+      <div class="leaderboard-row-right">
+        <span class="leaderboard-points tabular-num">${entry.points}</span>
+        <span class="leaderboard-pts-unit">pts</span>
+      </div>
+    `;
+    DOM.leaderboardList.appendChild(row);
   });
 }
 
