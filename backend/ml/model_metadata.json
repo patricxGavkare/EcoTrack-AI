@@ -1,0 +1,318 @@
+{
+  "datasetName": "Individual Carbon Footprint Calculation Dataset",
+  "datasetFile": "backend/data/carbon_footprint_dataset.csv",
+  "rowCount": 10000,
+  "trainRows": 8000,
+  "testRows": 2000,
+  "selectedModel": "HistGradientBoostingRegressor",
+  "metrics": {
+    "r2": 0.985,
+    "mae": 92.32,
+    "rmse": 124.81
+  },
+  "modelComparison": {
+    "HistGradientBoostingRegressor": {
+      "r2": 0.985,
+      "mae": 92.32,
+      "rmse": 124.81
+    },
+    "RandomForestRegressor": {
+      "r2": 0.9244,
+      "mae": 212.57,
+      "rmse": 280.27
+    },
+    "Ridge": {
+      "r2": 0.9344,
+      "mae": 175.18,
+      "rmse": 261.21
+    }
+  },
+  "targetMonthlyStats": {
+    "min": 306.0,
+    "p10": 1178.0,
+    "p25": 1538.0,
+    "median": 2080.0,
+    "mean": 2269.1,
+    "p75": 2768.0,
+    "p90": 3648.1,
+    "max": 8377.0
+  },
+  "targetDailyStats": {
+    "p25": 51.27,
+    "median": 69.33,
+    "mean": 75.64,
+    "p75": 92.27
+  },
+  "monthlyQuantiles": [
+    306.0,
+    709.96,
+    824.98,
+    897.97,
+    949.96,
+    1000.0,
+    1045.0,
+    1082.0,
+    1114.0,
+    1150.0,
+    1178.0,
+    1210.0,
+    1239.88,
+    1266.87,
+    1286.86,
+    1311.0,
+    1336.0,
+    1356.0,
+    1378.0,
+    1402.0,
+    1430.0,
+    1450.79,
+    1471.0,
+    1493.0,
+    1514.0,
+    1538.0,
+    1558.0,
+    1579.0,
+    1598.0,
+    1619.0,
+    1640.0,
+    1657.0,
+    1678.68,
+    1699.67,
+    1722.0,
+    1741.0,
+    1762.0,
+    1783.0,
+    1803.0,
+    1825.0,
+    1850.0,
+    1872.0,
+    1892.0,
+    1916.0,
+    1941.0,
+    1963.55,
+    1986.0,
+    2007.0,
+    2030.52,
+    2056.0,
+    2080.0,
+    2106.0,
+    2130.0,
+    2157.0,
+    2179.0,
+    2200.0,
+    2225.0,
+    2248.0,
+    2270.0,
+    2303.0,
+    2326.4,
+    2352.0,
+    2379.0,
+    2404.0,
+    2431.0,
+    2457.0,
+    2483.0,
+    2515.0,
+    2542.0,
+    2567.0,
+    2599.0,
+    2631.0,
+    2662.0,
+    2694.0,
+    2729.26,
+    2768.0,
+    2798.0,
+    2836.23,
+    2884.44,
+    2923.0,
+    2966.0,
+    3021.19,
+    3071.0,
+    3126.17,
+    3181.32,
+    3239.6,
+    3301.0,
+    3365.0,
+    3463.0,
+    3556.11,
+    3648.1,
+    3758.09,
+    3894.08,
+    4013.07,
+    4115.06,
+    4285.05,
+    4490.08,
+    4736.03,
+    5031.02,
+    5476.01,
+    8377.0
+  ],
+  "categoricalOptions": {
+    "Body Type": [
+      "normal",
+      "obese",
+      "overweight",
+      "underweight"
+    ],
+    "Sex": [
+      "female",
+      "male"
+    ],
+    "Diet": [
+      "omnivore",
+      "pescatarian",
+      "vegan",
+      "vegetarian"
+    ],
+    "How Often Shower": [
+      "daily",
+      "less frequently",
+      "more frequently",
+      "twice a day"
+    ],
+    "Heating Energy Source": [
+      "coal",
+      "electricity",
+      "natural gas",
+      "wood"
+    ],
+    "Transport": [
+      "private",
+      "public",
+      "walk/bicycle"
+    ],
+    "Vehicle Type": [
+      "diesel",
+      "electric",
+      "hybrid",
+      "lpg",
+      "none",
+      "petrol"
+    ],
+    "Social Activity": [
+      "never",
+      "often",
+      "sometimes"
+    ],
+    "Frequency of Traveling by Air": [
+      "frequently",
+      "never",
+      "rarely",
+      "very frequently"
+    ],
+    "Waste Bag Size": [
+      "extra large",
+      "large",
+      "medium",
+      "small"
+    ],
+    "Energy efficiency": [
+      "No",
+      "Sometimes",
+      "Yes"
+    ]
+  },
+  "numericStats": {
+    "Monthly Grocery Bill": {
+      "min": 50.0,
+      "median": 173.0,
+      "mean": 173.9,
+      "max": 299.0
+    },
+    "Vehicle Monthly Distance Km": {
+      "min": 0.0,
+      "median": 823.0,
+      "mean": 2031.5,
+      "max": 9999.0
+    },
+    "Waste Bag Weekly Count": {
+      "min": 1.0,
+      "median": 4.0,
+      "mean": 4.0,
+      "max": 7.0
+    },
+    "How Long TV PC Daily Hour": {
+      "min": 0.0,
+      "median": 12.0,
+      "mean": 12.1,
+      "max": 24.0
+    },
+    "How Many New Clothes Monthly": {
+      "min": 0.0,
+      "median": 25.0,
+      "mean": 25.1,
+      "max": 50.0
+    },
+    "How Long Internet Daily Hour": {
+      "min": 0.0,
+      "median": 12.0,
+      "mean": 11.9,
+      "max": 24.0
+    }
+  },
+  "dietAveragesMonthlyKg": {
+    "omnivore": 2392.0,
+    "pescatarian": 2251.8,
+    "vegan": 2215.8,
+    "vegetarian": 2216.8
+  },
+  "transportAveragesMonthlyKg": {
+    "private": 2980.9,
+    "public": 1965.8,
+    "walk/bicycle": 1879.7
+  },
+  "topFeatureDrivers": [
+    {
+      "feature": "Vehicle Monthly Distance Km",
+      "label": "Monthly Vehicle Distance (km)",
+      "sharePct": 41.9
+    },
+    {
+      "feature": "Frequency of Traveling by Air",
+      "label": "Air Travel Frequency",
+      "sharePct": 24.3
+    },
+    {
+      "feature": "Vehicle Type",
+      "label": "Vehicle Fuel Type",
+      "sharePct": 12.8
+    },
+    {
+      "feature": "Body Type",
+      "label": "Body Type",
+      "sharePct": 4.7
+    },
+    {
+      "feature": "How Many New Clothes Monthly",
+      "label": "New Clothes per Month",
+      "sharePct": 3.8
+    },
+    {
+      "feature": "Sex",
+      "label": "Sex",
+      "sharePct": 2.9
+    },
+    {
+      "feature": "Waste Bag Weekly Count",
+      "label": "Weekly Waste Bag Count",
+      "sharePct": 2.9
+    },
+    {
+      "feature": "Heating Energy Source",
+      "label": "Heating Energy Source",
+      "sharePct": 2.2
+    }
+  ],
+  "recyclingOptions": [
+    "Paper",
+    "Plastic",
+    "Glass",
+    "Metal"
+  ],
+  "cookingOptions": [
+    "Stove",
+    "Oven",
+    "Microwave",
+    "Grill",
+    "Airfryer"
+  ]
+}

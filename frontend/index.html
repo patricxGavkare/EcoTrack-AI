@@ -30,7 +30,7 @@
   </script>
 
   <!-- CSS Stylesheet -->
-  <link rel="stylesheet" href="css/styles.css?v=apple6">
+  <link rel="stylesheet" href="css/styles.css?v=apple7">
   
   <!-- Chart.js library for graphs -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -763,6 +763,134 @@
         </div>
       </section>
 
+      <!-- Dataset-Trained Scikit-Learn Lifestyle Footprint Predictor -->
+      <section class="panel-card" aria-label="Dataset-Trained ML Lifestyle Footprint Predictor">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <span class="status-dot green"></span>
+            <div>
+              <h3 class="panel-title">ML Lifestyle Footprint Predictor (Real Dataset)</h3>
+              <p class="panel-subtitle">HistGradientBoostingRegressor trained on 10,000 real lifestyle records</p>
+            </div>
+          </div>
+          <span class="trend-badge" id="mlModelMetaBadge">Loading ML model...</span>
+        </div>
+
+        <div class="ml-estimator-grid">
+          <form class="ml-estimator-form" id="mlEstimatorForm">
+            <div class="ml-form-grid">
+              <div class="form-group">
+                <label class="form-label" for="mlInputDiet">Diet</label>
+                <select class="form-input" id="mlInputDiet">
+                  <option value="vegan">Vegan</option>
+                  <option value="vegetarian" selected>Vegetarian</option>
+                  <option value="pescatarian">Pescatarian</option>
+                  <option value="omnivore">Omnivore</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mlInputTransport">Primary Transport</label>
+                <select class="form-input" id="mlInputTransport">
+                  <option value="walk/bicycle">Walk / Bicycle</option>
+                  <option value="public" selected>Public Transit</option>
+                  <option value="private">Private Vehicle</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mlInputVehicleType">Vehicle Fuel Type</label>
+                <select class="form-input" id="mlInputVehicleType" disabled>
+                  <option value="none" selected>None</option>
+                  <option value="electric">Electric</option>
+                  <option value="hybrid">Hybrid</option>
+                  <option value="lpg">LPG</option>
+                  <option value="petrol">Petrol</option>
+                  <option value="diesel">Diesel</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mlInputVehicleKm">Monthly Vehicle Distance (km)</label>
+                <input type="number" class="form-input" id="mlInputVehicleKm" min="0" max="10000" value="180">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mlInputHeating">Heating Energy Source</label>
+                <select class="form-input" id="mlInputHeating">
+                  <option value="electricity" selected>Electricity</option>
+                  <option value="natural gas">Natural Gas</option>
+                  <option value="wood">Wood</option>
+                  <option value="coal">Coal</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mlInputAirTravel">Air Travel Frequency</label>
+                <select class="form-input" id="mlInputAirTravel">
+                  <option value="never">Never</option>
+                  <option value="rarely" selected>Rarely</option>
+                  <option value="frequently">Frequently</option>
+                  <option value="very frequently">Very Frequently</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mlInputGrocery">Monthly Grocery Bill (USD equiv)</label>
+                <input type="number" class="form-input" id="mlInputGrocery" min="0" max="2000" value="150">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mlInputWasteCount">Waste Bags / Week</label>
+                <input type="number" class="form-input" id="mlInputWasteCount" min="0" max="20" value="2">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mlInputScreenHours">Daily TV / PC Hours</label>
+                <input type="number" class="form-input" id="mlInputScreenHours" min="0" max="24" value="5">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mlInputEfficiency">Energy Efficiency</label>
+                <select class="form-input" id="mlInputEfficiency">
+                  <option value="Yes">Yes</option>
+                  <option value="Sometimes" selected>Sometimes</option>
+                  <option value="No">No</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="ml-recycling-row">
+              <span class="form-label">Active Recycling Streams:</span>
+              <label class="ml-check-pill"><input type="checkbox" name="mlRecycling" value="Paper" checked> Paper</label>
+              <label class="ml-check-pill"><input type="checkbox" name="mlRecycling" value="Plastic" checked> Plastic</label>
+              <label class="ml-check-pill"><input type="checkbox" name="mlRecycling" value="Glass"> Glass</label>
+              <label class="ml-check-pill"><input type="checkbox" name="mlRecycling" value="Metal"> Metal</label>
+            </div>
+
+            <button type="submit" class="btn-primary" style="align-self: flex-start;">
+              Run ML Prediction
+            </button>
+          </form>
+
+          <div class="ml-results-panel">
+            <div class="ml-output-cards">
+              <div class="ml-output-card">
+                <span class="ml-output-label">Predicted Monthly</span>
+                <span class="ml-output-val tabular-num" id="mlPredictedMonthly">—</span>
+                <span class="ml-output-sub">kg CO₂e / month</span>
+              </div>
+              <div class="ml-output-card">
+                <span class="ml-output-label">Daily Equivalent</span>
+                <span class="ml-output-val tabular-num" id="mlPredictedDaily">—</span>
+                <span class="trend-badge" id="mlDatasetPercentile">Ready</span>
+              </div>
+            </div>
+
+            <div class="ml-sub-card">
+              <h4 class="ml-sub-title">Model-Computed Reduction Scenarios</h4>
+              <div class="ml-scenarios-list" id="mlScenariosList"></div>
+            </div>
+
+            <div class="ml-sub-card">
+              <h4 class="ml-sub-title">Top Feature Drivers (Permutation Importance)</h4>
+              <div class="ml-drivers-list" id="mlDriversList"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
     </div>
 
     <!-- ====================================================================
@@ -915,10 +1043,10 @@
       <section class="leaderboard-intro" aria-label="Community Leaderboard Overview">
         <div class="banner-tagline">
           <span class="status-dot green"></span>
-          <span>THE KINDNESS LEAGUE</span>
+          <span>SQLITE COMMUNITY LEAGUE</span>
         </div>
         <h2 class="banner-title">Good energy is <span class="gradient-text">better together.</span></h2>
-        <p class="banner-desc">A friendly demo leaderboard celebrating consistent daily eco-actions and Green Points earned—not who has the smallest footprint.</p>
+        <p class="banner-desc">Live rankings backed by real SQLite accounts and activities, benchmarked against our 10,000-record Carbon Footprint dataset.</p>
       </section>
 
       <!-- Current Rank Hero Card -->
@@ -936,13 +1064,13 @@
           </div>
           <div>
             <div class="leaderboard-rank-eyebrow">YOUR CURRENT RANK</div>
-            <div class="leaderboard-rank-value tabular-num" id="leaderboardRankDisplay">#4 <span class="leaderboard-rank-total">of 8 explorers</span></div>
-            <p class="leaderboard-rank-sub" id="leaderboardRankSubtitle">Keep logging activities and adopting habits to climb the community board.</p>
+            <div class="leaderboard-rank-value tabular-num" id="leaderboardRankDisplay">#1 <span class="leaderboard-rank-total">of 1 explorer</span></div>
+            <p class="leaderboard-rank-sub" id="leaderboardRankSubtitle">Live SQLite points and logged activities.</p>
           </div>
         </div>
         <div class="leaderboard-rank-pills">
-          <span class="leaderboard-streak-pill tabular-num" id="leaderboardUserStreakPill">8d streak</span>
-          <span class="leaderboard-points-pill tabular-num" id="leaderboardUserPointsPill">460 pts</span>
+          <span class="leaderboard-streak-pill tabular-num" id="leaderboardUserStreakPill">0d streak</span>
+          <span class="leaderboard-points-pill tabular-num" id="leaderboardUserPointsPill">0 pts</span>
         </div>
       </section>
 
@@ -952,18 +1080,33 @@
           <div class="panel-title-wrap">
             <span class="status-dot green"></span>
             <div>
-              <div class="leaderboard-board-eyebrow">THIS WEEK'S EXPLORERS</div>
+              <div class="leaderboard-board-eyebrow">REAL DATABASE EXPLORERS</div>
               <h3 class="panel-title">Community good-doers</h3>
             </div>
           </div>
-          <span class="leaderboard-demo-badge">DEMO BOARD</span>
+          <span class="leaderboard-demo-badge">LIVE SQLITE BOARD</span>
         </div>
 
         <div class="leaderboard-list" id="leaderboardList" role="list"></div>
       </section>
 
+      <!-- 10,000-Record Dataset Benchmark Card -->
+      <section class="panel-card leaderboard-board-card" aria-label="Dataset Benchmark Comparison">
+        <div class="panel-header leaderboard-board-header">
+          <div class="panel-title-wrap">
+            <span class="status-dot blue"></span>
+            <div>
+              <div class="leaderboard-board-eyebrow">TRAINED DATASET REFERENCE</div>
+              <h3 class="panel-title">10,000-Profile Carbon Benchmark</h3>
+            </div>
+          </div>
+          <span class="leaderboard-demo-badge">SCORING ENGINE</span>
+        </div>
+        <div id="leaderboardDatasetBenchmark"></div>
+      </section>
+
       <p class="leaderboard-footnote">
-        Demo community scores are sample peer data stored locally for comparison. Shared live leaderboards across devices require user accounts and a synchronized database.
+        Rankings reflect real user accounts and logged activities stored in SQLite (<code>ecotrack.db</code>). Create or switch profiles from the top-right account menu to add new explorers to this board.
       </p>
 
     </div>
@@ -1063,8 +1206,8 @@ POST   /api/recommendations   -> Delivers ranked reduction interventions
   <!-- JavaScript Engines & Application Modules -->
   <script src="js/carbon-calc.js"></script>
   <script src="js/mock-data.js"></script>
-  <script src="js/ai-engine.js"></script>
-  <script src="js/charts.js?v=apple5"></script>
-  <script type="module" src="js/app.js?v=apple6"></script>
+  <script src="js/ai-engine.js?v=apple7"></script>
+  <script src="js/charts.js?v=apple7"></script>
+  <script type="module" src="js/app.js?v=apple7"></script>
 </body>
 </html>

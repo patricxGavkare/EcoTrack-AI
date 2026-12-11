@@ -98,14 +98,24 @@ export function renderKPIs() {
     DOM.weeklyTrendBadge.textContent = `+${analysis.trendPercent}%`;
   }
 
-  // Green Score (0-100)
-  const greenScore = window.AIEngine.calculateGreenScore(analysis.dailyAvg);
-  DOM.scoreDisplay.textContent = greenScore.score;
-  DOM.scoreRatingText.textContent = greenScore.rating;
-  DOM.scoreRatingText.style.color = greenScore.color;
-  DOM.scoreBadgeText.textContent = greenScore.badge;
-  DOM.scoreCircle.style.setProperty('--score-pct', greenScore.score);
-  DOM.scoreSummaryDesc.textContent = greenScore.description;
+  // Green Score (0-100) — show clear empty state when user has 0 logged activities
+  const hasLogs = (AppState.activities && AppState.activities.length > 0) || analysis.totalEmissions > 0;
+  if (!hasLogs) {
+    DOM.scoreDisplay.textContent = '—';
+    DOM.scoreRatingText.textContent = 'No Logs Yet';
+    DOM.scoreRatingText.style.color = 'var(--text-muted)';
+    DOM.scoreBadgeText.textContent = 'Start Logging';
+    DOM.scoreCircle.style.setProperty('--score-pct', 0);
+    DOM.scoreSummaryDesc.textContent = 'Log your first daily or monthly activity to calculate your Green Score.';
+  } else {
+    const greenScore = window.AIEngine.calculateGreenScore(analysis.dailyAvg);
+    DOM.scoreDisplay.textContent = greenScore.score;
+    DOM.scoreRatingText.textContent = greenScore.rating;
+    DOM.scoreRatingText.style.color = greenScore.color;
+    DOM.scoreBadgeText.textContent = greenScore.badge;
+    DOM.scoreCircle.style.setProperty('--score-pct', greenScore.score);
+    DOM.scoreSummaryDesc.textContent = greenScore.description;
+  }
 
   // User Points & Profile
   DOM.userPointsValue.textContent = AppState.userProfile.greenPoints;
@@ -181,14 +191,29 @@ export async function renderAIRecommendations() {
 
   // Attach click events to Adopt buttons
   document.querySelectorAll('.btn-adopt-rec').forEach(btn => {
-    btn.addEventListener('click', (e) => {
+    btn.addEventListener('click', async (e) => {
       const b = e.currentTarget;
       b.classList.add('adopted');
       b.innerHTML = '✓ Habit adopted (+30 pts)';
       b.disabled = true;
 
-      // Reward points
-      AppState.userProfile.greenPoints += 30;
+      // Reward points (persist in SQLite if online)
+      const userId = AppState.userProfile.id || 1;
+      if (AppState.isOnline) {
+        try {
+          const updatedUser = await API.awardPoints(userId, 30, false);
+          if (updatedUser) {
+            AppState.userProfile = { ...AppState.userProfile, ...updatedUser };
+          }
+          await refreshLeaderboard();
+        } catch (err) {
+          console.warn('Could not persist habit points to SQLite:', err);
+          AppState.userProfile.greenPoints = (Number(AppState.userProfile.greenPoints) || 0) + 30;
+        }
+      } else {
+        AppState.userProfile.greenPoints = (Number(AppState.userProfile.greenPoints) || 0) + 30;
+      }
+
       Storage.set('ecotrack_user_profile', AppState.userProfile);
       if (DOM.userPointsValue) DOM.userPointsValue.textContent = AppState.userProfile.greenPoints;
       renderUserProfile();
@@ -199,32 +224,55 @@ export async function renderAIRecommendations() {
       if (DOM.valSliderTransport) DOM.valSliderTransport.textContent = `${AppState.whatIfModifiers.transportReduction}%`;
       updateFuturePredictions();
 
-      showToast('Habit adopted. +30 green points earned.');
+      showToast('Habit adopted. +30 green points saved to database.');
     });
   });
 }
 
 /**
- * Render Gamification Badges
+ * Render Gamification Badges (derived dynamically from real logged activities)
  */
 export function renderBadges() {
   if (!DOM.badgesContainer) return;
   DOM.badgesContainer.innerHTML = '';
+
+  const acts = AppState.activities || [];
+  const analysis = window.AIEngine ? window.AIEngine.analyzeBehavior(AppState.history) : null;
+  const greenScoreVal = (analysis && acts.length > 0 && window.AIEngine)
+    ? window.AIEngine.calculateGreenScore(analysis.dailyAvg).score
+    : 0;
+
+  const hasGreenCommute = acts.some(a => ['metro_train', 'bus_public', 'bicycle_walk'].includes(a.subType || a.sub_type));
+  const hasElectricity = acts.some(a => a.category === 'electricity');
+  const hasWasteCredit = acts.some(a => a.category === 'waste' && (Number(a.co2e) <= 0 || ['recycled_plastic_paper', 'composted_organic'].includes(a.subType || a.sub_type)));
+  const hasPlantMeal = acts.some(a => a.category === 'food' && ['diet_vegetarian', 'diet_vegan', 'meal_vegetarian', 'meal_vegan'].includes(a.subType || a.sub_type));
+
+  const unlockMap = {
+    'badge-1': hasGreenCommute,
+    'badge-2': hasElectricity,
+    'badge-3': hasWasteCredit,
+    'badge-4': hasPlantMeal,
+    'badge-5': greenScoreVal >= 85 && acts.length > 0,
+    'badge-6': acts.length >= 5,
+  };
+
   let unlockedCount = 0;
 
   AppState.badges.forEach(b => {
-    if (b.status === 'unlocked') unlockedCount += 1;
+    const unlocked = Boolean(unlockMap[b.id]);
+    const status = unlocked ? 'unlocked' : 'in_progress';
+    if (unlocked) unlockedCount += 1;
     const card = document.createElement('div');
-    card.className = `badge-card ${b.status}`;
+    card.className = `badge-card ${status}`;
     card.innerHTML = `
       <div class="badge-card-top">
         <span class="cat-dot ${b.category || 'transport'}"></span>
-        <span class="badge-status-pill ${b.status === 'unlocked' ? 'unlocked' : ''}">
-          ${b.status === 'unlocked' ? '✓ Unlocked' : 'In Progress'}
+        <span class="badge-status-pill ${unlocked ? 'unlocked' : ''}">
+          ${unlocked ? '✓ Unlocked' : 'In Progress'}
         </span>
       </div>
-      <div class="badge-name">${b.title}</div>
-      <div class="badge-desc">${b.description}</div>
+      <div class="badge-name">${escapeHtml(b.title)}</div>
+      <div class="badge-desc">${escapeHtml(b.description)}</div>
     `;
     DOM.badgesContainer.appendChild(card);
   });
@@ -283,20 +331,29 @@ export function renderHistorySummary() {
 }
 
 /**
- * Render Active Challenges
+ * Render Active Challenges (computed dynamically from real logged activities)
  */
 export function renderChallenges() {
   if (!DOM.challengesContainer) return;
   DOM.challengesContainer.innerHTML = '';
+
+  const acts = AppState.activities || [];
+  const countMap = {
+    'ch-1': acts.filter(a => ['metro_train', 'bus_public', 'bicycle_walk'].includes(a.subType || a.sub_type)).length,
+    'ch-2': acts.filter(a => a.category === 'food' && ['diet_vegetarian', 'diet_vegan', 'meal_vegetarian', 'meal_vegan'].includes(a.subType || a.sub_type)).length,
+    'ch-3': acts.filter(a => a.category === 'waste' && (Number(a.co2e) <= 0 || ['recycled_plastic_paper', 'composted_organic'].includes(a.subType || a.sub_type))).length,
+  };
+
   AppState.challenges.forEach(ch => {
-    const pct = Math.min(100, Math.round((ch.current / ch.target) * 100));
+    const current = Math.min(ch.target, countMap[ch.id] || 0);
+    const pct = Math.min(100, Math.round((current / ch.target) * 100));
     const card = document.createElement('div');
     card.className = 'challenge-card';
     card.innerHTML = `
       <div class="challenge-top">
         <div class="challenge-title-wrap">
           <span class="cat-dot ${ch.category || 'transport'}"></span>
-          <span>${ch.title}</span>
+          <span>${escapeHtml(ch.title)}</span>
         </div>
         <span class="challenge-reward">+${ch.rewardPoints} pts</span>
       </div>
@@ -304,8 +361,8 @@ export function renderChallenges() {
         <div class="progress-bar-fill" style="width: ${pct}%"></div>
       </div>
       <div class="challenge-footer">
-        <span>${ch.current} / ${ch.target} ${ch.unit} completed (${pct}%)</span>
-        <span style="color: var(--accent-mint); font-weight: 500;">${ch.daysLeft}d left</span>
+        <span>${current} / ${ch.target} ${escapeHtml(ch.unit)} logged (${pct}%)</span>
+        <span style="color: var(--accent-mint); font-weight: 500;">${pct >= 100 ? 'Completed' : 'Live SQLite'}</span>
       </div>
     `;
     DOM.challengesContainer.appendChild(card);
@@ -324,66 +381,119 @@ function getExplorerTitle(points) {
 }
 
 /**
- * Render Community Leaderboard Tab
+ * Fetch real SQLite leaderboard & dataset summary from Flask API
+ */
+export async function refreshLeaderboard() {
+  if (!AppState.isOnline) {
+    renderLeaderboard();
+    return;
+  }
+  try {
+    const data = await API.getLeaderboard();
+    if (data && Array.isArray(data.explorers)) {
+      AppState.leaderboard = data;
+      Storage.set('ecotrack_leaderboard', data);
+      const activeId = AppState.userProfile.id || 1;
+      const me = data.explorers.find(u => u.id === activeId);
+      if (me) {
+        AppState.userProfile = {
+          ...AppState.userProfile,
+          id: me.id,
+          name: me.name,
+          email: me.email,
+          college: me.college,
+          greenPoints: me.greenPoints,
+          streakDays: me.streakDays,
+        };
+        Storage.set('ecotrack_user_profile', AppState.userProfile);
+      }
+    }
+  } catch (err) {
+    console.warn('Could not load /api/leaderboard:', err);
+  }
+  renderLeaderboard();
+}
+
+/**
+ * Render Real SQLite Community Leaderboard + 10,000-Record Dataset Benchmark
  */
 export function renderLeaderboard() {
   if (!DOM.leaderboardList) return;
 
   const profile = AppState.userProfile || {};
+  const activeId = profile.id || 1;
   const userPoints = Number(profile.greenPoints) || 0;
   const userStreak = Number(profile.streakDays) || 0;
   const userName = (profile.name || 'Pratik').trim() || 'Pratik';
 
-  const entries = (AppState.leaderboardPeers || []).map(peer => ({
-    id: peer.id,
-    name: peer.name,
-    title: peer.title,
-    points: Number(peer.points) || 0,
-    streakDays: Number(peer.streakDays) || 0,
-    isUser: false
-  }));
+  const apiExplorers = (AppState.leaderboard && Array.isArray(AppState.leaderboard.explorers))
+    ? AppState.leaderboard.explorers
+    : [];
 
-  entries.push({
-    id: 'current-user',
-    name: userName,
-    title: getExplorerTitle(userPoints),
-    points: userPoints,
-    streakDays: userStreak,
-    isUser: true
-  });
+  let entries = [];
+  if (apiExplorers.length > 0) {
+    entries = apiExplorers.map(u => ({
+      id: u.id,
+      name: u.name,
+      college: u.college || 'VIT Pune',
+      title: getExplorerTitle(Number(u.greenPoints) || 0),
+      points: Number(u.greenPoints) || 0,
+      streakDays: Number(u.streakDays) || 0,
+      activityCount: Number(u.activityCount) || 0,
+      avgDailyCo2e: Number(u.avgDailyCo2e) || 0,
+      datasetBenchmark: u.datasetBenchmark || null,
+      isUser: u.id === activeId,
+    }));
+  } else {
+    // Offline fallback shows only the current real profile (zero fake demo peers)
+    entries = [{
+      id: activeId,
+      name: userName,
+      college: profile.college || 'VIT Pune',
+      title: getExplorerTitle(userPoints),
+      points: userPoints,
+      streakDays: userStreak,
+      activityCount: (AppState.activities || []).length,
+      avgDailyCo2e: 0,
+      datasetBenchmark: null,
+      isUser: true,
+    }];
+  }
 
   entries.sort((a, b) => {
     if (b.points !== a.points) return b.points - a.points;
     if (b.streakDays !== a.streakDays) return b.streakDays - a.streakDays;
-    if (a.isUser !== b.isUser) return a.isUser ? -1 : 1;
-    return a.name.localeCompare(b.name);
+    return (a.id || 0) - (b.id || 0);
   });
 
   const totalCount = entries.length;
-  const userIdx = entries.findIndex(e => e.isUser);
-  const userRank = userIdx >= 0 ? userIdx + 1 : totalCount;
+  const userIdx = Math.max(0, entries.findIndex(e => e.isUser));
+  const userRank = userIdx + 1;
+  const activeEntry = entries[userIdx] || entries[0];
 
   if (DOM.leaderboardRankDisplay) {
-    DOM.leaderboardRankDisplay.innerHTML = `#${userRank} <span class="leaderboard-rank-total">of ${totalCount} explorers</span>`;
+    DOM.leaderboardRankDisplay.innerHTML = `#${userRank} <span class="leaderboard-rank-total">of ${totalCount} ${totalCount === 1 ? 'explorer' : 'explorers'}</span>`;
   }
 
   if (DOM.leaderboardUserPointsPill) {
-    DOM.leaderboardUserPointsPill.textContent = `${userPoints} pts`;
+    DOM.leaderboardUserPointsPill.textContent = `${activeEntry.points} pts`;
   }
 
   if (DOM.leaderboardUserStreakPill) {
-    DOM.leaderboardUserStreakPill.textContent = `${userStreak}d streak`;
+    DOM.leaderboardUserStreakPill.textContent = `${activeEntry.streakDays}d streak`;
   }
 
   if (DOM.leaderboardRankSubtitle) {
-    if (userRank === 1) {
-      DOM.leaderboardRankSubtitle.textContent = "You're leading the community board! Keep logging eco-actions to hold #1.";
+    if (totalCount === 1) {
+      DOM.leaderboardRankSubtitle.textContent = `${activeEntry.activityCount} real activities logged in SQLite. Use Profile → Switch user account to add teammates to the database board.`;
+    } else if (userRank === 1) {
+      DOM.leaderboardRankSubtitle.textContent = "You're #1 on the live SQLite community board! Keep logging real eco-actions to maintain your lead.";
     } else {
       const ahead = entries[userIdx - 1];
-      const gap = Math.max(0, ahead.points - userPoints);
+      const gap = Math.max(0, ahead.points - activeEntry.points);
       DOM.leaderboardRankSubtitle.textContent = gap === 0
         ? `Tied with ${ahead.name} — log one more activity to move into #${userRank - 1}.`
-        : `Only ${gap} pts behind ${ahead.name} — keep logging activities to climb the community board.`;
+        : `Only ${gap} pts behind ${ahead.name} — log activities or adopt habits to climb the SQLite board.`;
     }
   }
 
@@ -392,9 +502,12 @@ export function renderLeaderboard() {
     const rank = idx + 1;
     const initial = entry.name.charAt(0).toUpperCase() || 'E';
     const displayName = entry.isUser ? `You — ${entry.name}` : entry.name;
-    const subtitle = entry.streakDays > 0
-      ? `${entry.title} · ${entry.streakDays}d streak`
-      : entry.title;
+    const details = [
+      entry.title,
+      entry.college,
+      `${entry.activityCount} logs`,
+      entry.streakDays > 0 ? `${entry.streakDays}d streak` : null,
+    ].filter(Boolean).join(' · ');
 
     const rankClass = rank <= 3 ? ` rank-top-${rank}` : '';
     const row = document.createElement('div');
@@ -408,7 +521,7 @@ export function renderLeaderboard() {
             <span>${escapeHtml(displayName)}</span>
             ${entry.isUser ? '<span class="leaderboard-you-tag">You</span>' : ''}
           </div>
-          <div class="leaderboard-role">${escapeHtml(subtitle)}</div>
+          <div class="leaderboard-role">${escapeHtml(details)}</div>
         </div>
       </div>
       <div class="leaderboard-row-right">
@@ -418,6 +531,52 @@ export function renderLeaderboard() {
     `;
     DOM.leaderboardList.appendChild(row);
   });
+
+  // Render Dataset Benchmark Card (10,000-record dataset percentiles)
+  if (DOM.leaderboardDatasetBenchmark) {
+    const ds = AppState.leaderboard?.datasetSummary;
+    const bench = activeEntry.datasetBenchmark;
+    if (ds && ds.rowCount) {
+      const dailyStats = ds.targetDailyStats || {};
+      const userBenchHtml = bench
+        ? `<div class="ds-bench-highlight">
+             <strong>Your Logged Footprint (${bench.dailyCo2e.toFixed(2)} kg/day):</strong>
+             <span>Lower than <span class="tabular-num">${bench.betterThanDatasetPct}%</span> of ${ds.rowCount.toLocaleString()} real profiles (${escapeHtml(bench.standing)})</span>
+           </div>`
+        : `<div class="ds-bench-highlight">
+             <strong>Your Logged Footprint:</strong>
+             <span>Log an activity to benchmark your daily average against ${ds.rowCount.toLocaleString()} dataset profiles.</span>
+           </div>`;
+
+      DOM.leaderboardDatasetBenchmark.innerHTML = `
+        <div class="ds-bench-stats-row">
+          <div class="ds-bench-stat">
+            <span class="ds-bench-lbl">Dataset Size</span>
+            <span class="ds-bench-val tabular-num">${ds.rowCount.toLocaleString()}</span>
+          </div>
+          <div class="ds-bench-stat">
+            <span class="ds-bench-lbl">25th Percentile</span>
+            <span class="ds-bench-val tabular-num">${dailyStats.p25 ?? '—'} kg/day</span>
+          </div>
+          <div class="ds-bench-stat">
+            <span class="ds-bench-lbl">Dataset Median</span>
+            <span class="ds-bench-val tabular-num">${dailyStats.median ?? '—'} kg/day</span>
+          </div>
+          <div class="ds-bench-stat">
+            <span class="ds-bench-lbl">75th Percentile</span>
+            <span class="ds-bench-val tabular-num">${dailyStats.p75 ?? '—'} kg/day</span>
+          </div>
+        </div>
+        ${userBenchHtml}
+      `;
+    } else {
+      DOM.leaderboardDatasetBenchmark.innerHTML = `
+        <div class="ds-bench-highlight">
+          <span>Connect to the Flask backend to compare your footprint against the 10,000-record Carbon Footprint dataset.</span>
+        </div>
+      `;
+    }
+  }
 }
 
 /**
@@ -662,9 +821,10 @@ export function buildLocalHistory(days = 14) {
   });
 
   if (!hasRealData) {
+    const emptyHistory = dateList.map(d => summaryMap[d]);
     return {
-      history: Storage.get('ecotrack_history', [...(window.MockData ? window.MockData.history14Days : [])]),
-      isSampleData: true
+      history: emptyHistory,
+      isSampleData: false
     };
   }
 
@@ -680,24 +840,161 @@ export function buildLocalHistory(days = 14) {
 }
 
 /**
- * Refresh continuous 14-day summary from /api/summary, update charts & KPIs
+ * Fetch Dataset-Trained ML Model Info and run initial prediction
+ */
+export async function refreshMLInfo() {
+  if (!AppState.isOnline) {
+    renderMLEstimator();
+    return;
+  }
+  try {
+    const info = await API.getMLInfo();
+    AppState.mlInfo = info;
+    if (DOM.mlModelMetaBadge && info && info.metrics) {
+      DOM.mlModelMetaBadge.textContent = `${info.selectedModel} · R² ${info.metrics.r2} · ${info.rowCount.toLocaleString()} rows`;
+      DOM.mlModelMetaBadge.className = 'trend-badge positive';
+    }
+    if (DOM.mlDriversList && info && Array.isArray(info.topFeatureDrivers)) {
+      DOM.mlDriversList.innerHTML = info.topFeatureDrivers.slice(0, 5).map(d => `
+        <div class="ml-driver-row">
+          <span class="ml-driver-name">${escapeHtml(d.label)}</span>
+          <div class="ml-driver-bar-wrap">
+            <div class="ml-driver-bar" style="width: ${Math.min(100, d.sharePct * 2)}%"></div>
+          </div>
+          <span class="ml-driver-pct tabular-num">${d.sharePct}%</span>
+        </div>
+      `).join('');
+    }
+    await runMLEstimateFromForm();
+  } catch (err) {
+    console.warn('Could not load /api/ml/info:', err);
+    renderMLEstimator();
+  }
+}
+
+export function readMLProfileFromForm() {
+  const form = DOM.mlEstimatorForm;
+  if (!form) return null;
+  const recycling = [];
+  form.querySelectorAll('input[name="mlRecycling"]:checked').forEach(cb => recycling.push(cb.value));
+  const transport = form.querySelector('#mlInputTransport')?.value || 'public';
+  return {
+    Diet: form.querySelector('#mlInputDiet')?.value || 'vegetarian',
+    Transport: transport,
+    'Vehicle Type': transport === 'private' ? (form.querySelector('#mlInputVehicleType')?.value || 'petrol') : 'none',
+    'Vehicle Monthly Distance Km': parseFloat(form.querySelector('#mlInputVehicleKm')?.value || '180') || 0,
+    'Heating Energy Source': form.querySelector('#mlInputHeating')?.value || 'electricity',
+    'Frequency of Traveling by Air': form.querySelector('#mlInputAirTravel')?.value || 'rarely',
+    'Monthly Grocery Bill': parseFloat(form.querySelector('#mlInputGrocery')?.value || '150') || 0,
+    'Waste Bag Weekly Count': parseFloat(form.querySelector('#mlInputWasteCount')?.value || '2') || 0,
+    'How Long TV PC Daily Hour': parseFloat(form.querySelector('#mlInputScreenHours')?.value || '5') || 0,
+    'Energy efficiency': form.querySelector('#mlInputEfficiency')?.value || 'Sometimes',
+    Recycling: recycling,
+  };
+}
+
+export async function runMLEstimateFromForm() {
+  const payload = readMLProfileFromForm();
+  if (!payload) return;
+  if (!AppState.isOnline) {
+    renderMLEstimator();
+    return;
+  }
+  try {
+    const res = await API.estimateLifestyle(payload);
+    AppState.mlEstimate = res;
+    renderMLEstimator();
+  } catch (err) {
+    console.warn('ML estimate failed:', err);
+  }
+}
+
+export function renderMLEstimator() {
+  const est = AppState.mlEstimate;
+  if (!est) {
+    if (DOM.mlPredictedMonthly) DOM.mlPredictedMonthly.textContent = AppState.isOnline ? '—' : 'Offline';
+    if (DOM.mlPredictedDaily) DOM.mlPredictedDaily.textContent = AppState.isOnline ? '—' : 'Start Flask API';
+    if (DOM.mlDatasetPercentile) DOM.mlDatasetPercentile.textContent = AppState.isOnline ? 'Ready' : 'Flask required';
+    if (DOM.mlScenariosList) {
+      DOM.mlScenariosList.innerHTML = `<p class="panel-subtitle">Start the Flask server to run the Scikit-Learn model trained on 10,000 carbon footprint profiles.</p>`;
+    }
+    return;
+  }
+
+  if (DOM.mlPredictedMonthly) DOM.mlPredictedMonthly.textContent = `${est.predictedMonthlyCo2e} kg`;
+  if (DOM.mlPredictedDaily) DOM.mlPredictedDaily.textContent = `${est.predictedDailyCo2e} kg/day`;
+  if (DOM.mlDatasetPercentile) {
+    DOM.mlDatasetPercentile.textContent = `Lower than ${est.betterThanDatasetPct}% of ${est.datasetRows.toLocaleString()} profiles`;
+    DOM.mlDatasetPercentile.className = est.betterThanDatasetPct >= 50 ? 'trend-badge positive' : 'trend-badge negative';
+  }
+
+  if (DOM.mlScenariosList) {
+    const scenarios = est.counterfactualScenarios || [];
+    if (scenarios.length === 0) {
+      DOM.mlScenariosList.innerHTML = `<p class="panel-subtitle">Your current profile already optimizes the top modeled emission levers.</p>`;
+    } else {
+      DOM.mlScenariosList.innerHTML = scenarios.map(s => `
+        <div class="ml-scenario-item">
+          <div>
+            <div class="ml-scenario-title">${escapeHtml(s.title)}</div>
+            <div class="ml-scenario-sub">New modeled output: ${s.newMonthlyCo2e} kg/mo</div>
+          </div>
+          <span class="trend-badge positive tabular-num">−${s.monthlySavingKg} kg/mo</span>
+        </div>
+      `).join('');
+    }
+  }
+}
+
+/**
+ * Refresh continuous 14-day summary & real activities from SQLite, update charts & KPIs
  */
 export async function refreshSummaryAndCharts() {
+  const userId = AppState.userProfile.id || 1;
   if (AppState.isOnline) {
     try {
-      const summaryDays = await API.getSummary(14);
+      const [summaryDays, serverActivities] = await Promise.all([
+        API.getSummary(14, userId),
+        API.listActivities({ limit: 100, userId })
+      ]);
+
+      if (Array.isArray(serverActivities)) {
+        const pendingLocal = (AppState.activities || []).filter(a => a.syncPending);
+        const normalizedServer = serverActivities.map(a => {
+          const iso = a.logged_at || a.loggedAt || '';
+          const datePart = iso.slice(0, 10);
+          const timePart = iso.length >= 16 ? iso.slice(11, 16) : '';
+          const catMeta = window.CarbonCalc?.factors?.[a.category]?.[a.sub_type || a.subType];
+          const label = catMeta?.label || a.sub_type || a.subType || a.category;
+          return {
+            id: a.id,
+            userId: a.user_id || userId,
+            date: datePart,
+            time: timePart,
+            loggedAt: iso,
+            category: a.category,
+            subType: a.sub_type || a.subType,
+            activityName: label,
+            amount: a.amount,
+            unit: catMeta?.unit || '',
+            co2e: a.co2e,
+            pointsEarned: 10,
+            subTypeLabel: label,
+            period: a.period || 'daily',
+            syncPending: false,
+          };
+        });
+        AppState.activities = [...pendingLocal, ...normalizedServer];
+        Storage.set('ecotrack_activities', AppState.activities);
+      }
+
       if (Array.isArray(summaryDays) && summaryDays.length > 0) {
-        const hasRealData = summaryDays.some(d => d.total > 0);
-        if (hasRealData) {
-          AppState.history = summaryDays;
-          AppState.isSampleData = false;
-        } else {
-          AppState.history = Storage.get('ecotrack_history', [...(window.MockData ? window.MockData.history14Days : [])]);
-          AppState.isSampleData = true;
-        }
+        AppState.history = summaryDays;
+        AppState.isSampleData = false;
+        Storage.set('ecotrack_history', AppState.history);
       }
     } catch (err) {
-      console.warn('API getSummary failed, using local history spreading fallback:', err);
+      console.warn('API getSummary/listActivities failed, using local history calculation:', err);
       const local = buildLocalHistory(14);
       AppState.history = local.history;
       AppState.isSampleData = local.isSampleData;
@@ -708,9 +1005,12 @@ export async function refreshSummaryAndCharts() {
     AppState.isSampleData = local.isSampleData;
   }
 
+  await refreshLeaderboard();
   renderUserProfile();
   renderKPIs();
   renderHistorySummary();
+  renderBadges();
+  renderChallenges();
   renderActivityTable();
   renderTodayMiniList();
   renderAIRecommendations();

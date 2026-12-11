@@ -268,7 +268,18 @@ const AIEngine = {
    * Computes genuine R² coefficient of determination and forecasts next 7 days.
    */
   predictFutureEmissions(history, whatIfModifiers = { transportReduction: 0, electricityReduction: 0, dietReduction: 0 }) {
-    if (!history || history.length === 0) return { labels: [], baseline: [], optimized: [] };
+    if (!history || history.length === 0) {
+      return {
+        forecastLabels: [],
+        baselineForecast: [],
+        optimizedForecast: [],
+        regressionSlope: 0,
+        regressionIntercept: 0,
+        projectedSavingsKg: 0,
+        modelType: 'Awaiting logs',
+        rSquared: 0
+      };
+    }
 
     const n = history.length;
     let sumX = 0;

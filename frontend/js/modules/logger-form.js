@@ -253,11 +253,13 @@ export async function qlSaveToHistory() {
   });
 
   try {
+    const userId = AppState.userProfile.id || 1;
     for (const entry of entriesToSave) {
       let savedRow = null;
       if (AppState.isOnline) {
         try {
           savedRow = await API.saveActivity({
+            userId,
             category: entry.category,
             subType: entry.subType,
             amount: entry.amount,
@@ -271,6 +273,7 @@ export async function qlSaveToHistory() {
 
       const activityRecord = {
         id: (savedRow && savedRow.id) ? savedRow.id : `local-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+        userId,
         date: todayStr,
         time: timeStr,
         loggedAt: (savedRow && savedRow.logged_at) ? savedRow.logged_at : isoLoggedAt,
@@ -280,7 +283,7 @@ export async function qlSaveToHistory() {
         amount: entry.amount,
         unit: entry.unit,
         co2e: (savedRow && typeof savedRow.co2e === 'number') ? savedRow.co2e : entry.co2e,
-        pointsEarned: entry.pointsEarned,
+        pointsEarned: 10,
         subTypeLabel: entry.subTypeLabel,
         period: 'daily',
         syncPending: !savedRow
@@ -289,7 +292,7 @@ export async function qlSaveToHistory() {
       AppState.activities.unshift(activityRecord);
     }
 
-    // Update history & user profile locally
+    // Update history & user profile
     const lastEntry = AppState.history[AppState.history.length - 1];
     if (lastEntry) {
       lastEntry.total = Math.max(0, parseFloat(((lastEntry.total || 0) + QL.grandTotal).toFixed(2)));
@@ -304,8 +307,19 @@ export async function qlSaveToHistory() {
       });
     }
 
-    AppState.userProfile.greenPoints += 25;
-    AppState.userProfile.streakDays = (AppState.userProfile.streakDays || 0) + 1;
+    if (AppState.isOnline) {
+      try {
+        const updatedUser = await API.awardPoints(userId, 15, true);
+        if (updatedUser && updatedUser.id) {
+          AppState.userProfile = { ...AppState.userProfile, ...updatedUser };
+        }
+      } catch (err) {
+        console.warn('Could not persist streak/bonus points:', err);
+      }
+    } else {
+      AppState.userProfile.greenPoints = (Number(AppState.userProfile.greenPoints) || 0) + (entriesToSave.length * 10) + 15;
+      AppState.userProfile.streakDays = (AppState.userProfile.streakDays || 0) + 1;
+    }
     Storage.set('ecotrack_user_profile', AppState.userProfile);
     Storage.set('ecotrack_history', AppState.history);
     Storage.set('ecotrack_activities', AppState.activities);
@@ -333,7 +347,8 @@ export async function qlSaveToHistory() {
     const streakNum = document.getElementById('loggerStreakNum');
     if (streakNum) streakNum.textContent = AppState.userProfile.streakDays || 0;
 
-    showToast(`✅ Logged! +25 pts · ${QL.grandTotal.toFixed(2)} kg CO₂ today`);
+    const earnedPts = (entriesToSave.length * 10) + 15;
+    showToast(`✅ Logged! +${earnedPts} pts · ${QL.grandTotal.toFixed(2)} kg CO₂ today`);
     return true;
   } finally {
     isSavingQL = false;
@@ -438,6 +453,7 @@ export async function syncPendingActivities() {
   for (const act of pending) {
     try {
       const payload = {
+        userId: act.userId || AppState.userProfile.id || 1,
         category: act.category,
         subType: act.subType,
         amount: act.amount,
@@ -863,12 +879,14 @@ export function setupQLListeners() {
       { category: 'waste', subType: 'landfill_mixed', amount: wasteUnits, co2e: wasteCO2, label: `Waste: ${wasteUnits} kg`, unit: 'kg' }
     ];
 
+    const activeUserId = AppState.userProfile.id || 1;
     for (const item of monthlyItems) {
       if (item.amount <= 0) continue;
       let savedRow = null;
       if (AppState.isOnline) {
         try {
           savedRow = await API.saveActivity({
+            userId: activeUserId,
             category: item.category,
             subType: item.subType,
             amount: item.amount,
@@ -882,6 +900,7 @@ export function setupQLListeners() {
 
       AppState.activities.unshift({
         id: (savedRow && savedRow.id) ? savedRow.id : `local-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+        userId: activeUserId,
         date: todayStr,
         time: '12:00',
         loggedAt: (savedRow && savedRow.logged_at) ? savedRow.logged_at : isoLoggedAt,
@@ -891,14 +910,25 @@ export function setupQLListeners() {
         amount: item.amount,
         unit: item.unit,
         co2e: (savedRow && typeof savedRow.co2e === 'number') ? savedRow.co2e : item.co2e,
-        pointsEarned: 15,
+        pointsEarned: 10,
         subTypeLabel: item.label,
         period: 'monthly',
         syncPending: !savedRow
       });
     }
 
-    AppState.userProfile.greenPoints += 50;
+    if (AppState.isOnline) {
+      try {
+        const updatedUser = await API.awardPoints(activeUserId, 20, false);
+        if (updatedUser && updatedUser.id) {
+          AppState.userProfile = { ...AppState.userProfile, ...updatedUser };
+        }
+      } catch (err) {
+        console.warn('Could not persist monthly points:', err);
+      }
+    } else {
+      AppState.userProfile.greenPoints = (Number(AppState.userProfile.greenPoints) || 0) + 50;
+    }
     Storage.set('ecotrack_user_profile', AppState.userProfile);
     Storage.set('ecotrack_activities', AppState.activities);
     renderUserProfile();

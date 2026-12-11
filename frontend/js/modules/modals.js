@@ -5,7 +5,8 @@
 
 import { AppState, DOM } from './state.js';
 import { Storage } from './storage.js';
-import { renderUserProfile, showToast } from './dashboard.js';
+import { API } from './api.js';
+import { renderUserProfile, refreshSummaryAndCharts, showToast } from './dashboard.js';
 
 /**
  * Setup modal and profile dropdown event handlers
@@ -92,13 +93,40 @@ export function setupModalEvents(switchTabFn) {
     });
   }
 
-  // Save Profile / Sign In Submission
+  // Save Profile / Sign In Submission (persists real user row in SQLite)
   if (DOM.loginForm) {
-    DOM.loginForm.addEventListener('submit', (e) => {
+    DOM.loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      AppState.userProfile.name = DOM.inputProfileName.value.trim();
-      AppState.userProfile.email = DOM.inputProfileEmail.value.trim();
-      AppState.userProfile.college = DOM.inputProfileCollege.value.trim();
+      const name = DOM.inputProfileName.value.trim();
+      const email = DOM.inputProfileEmail.value.trim();
+      const college = DOM.inputProfileCollege.value.trim() || 'VIT Pune';
+
+      if (AppState.isOnline) {
+        try {
+          const user = await API.upsertUser({ name, email, college });
+          if (user && user.id) {
+            AppState.userProfile = {
+              id: user.id,
+              name: user.name,
+              email: user.email,
+              college: user.college,
+              greenPoints: user.greenPoints,
+              streakDays: user.streakDays,
+            };
+            Storage.set('ecotrack_user_profile', AppState.userProfile);
+            DOM.loginModalOverlay?.classList.remove('active');
+            await refreshSummaryAndCharts();
+            showToast(`👤 Active explorer: ${AppState.userProfile.name} (SQLite #${user.id})`);
+            return;
+          }
+        } catch (err) {
+          console.warn('Could not save user to SQLite:', err);
+        }
+      }
+
+      AppState.userProfile.name = name;
+      AppState.userProfile.email = email;
+      AppState.userProfile.college = college;
       Storage.set('ecotrack_user_profile', AppState.userProfile);
 
       renderUserProfile();
@@ -142,14 +170,50 @@ export function setupModalEvents(switchTabFn) {
     });
   }
 
-  // Sign out to Guest Mode
+  // Sign out to Guest Mode (creates/switches to real Guest account in SQLite when online)
   if (DOM.btnSignOut) {
-    DOM.btnSignOut.addEventListener('click', () => {
-      AppState.userProfile.name = 'Guest Student';
-      AppState.userProfile.email = 'guest@ecotrack.local';
-      AppState.userProfile.college = 'Guest Campus';
-      renderUserProfile();
+    DOM.btnSignOut.addEventListener('click', async () => {
       DOM.profileDropdownCard?.classList.remove('active');
+      if (AppState.isOnline) {
+        try {
+          const guestUser = await API.upsertUser({
+            name: 'Guest Student',
+            email: 'guest@ecotrack.local',
+            college: 'Guest Campus',
+          });
+          if (guestUser && guestUser.id) {
+            AppState.userProfile = {
+              id: guestUser.id,
+              name: guestUser.name,
+              email: guestUser.email,
+              college: guestUser.college,
+              greenPoints: guestUser.greenPoints,
+              streakDays: guestUser.streakDays,
+            };
+            Storage.set('ecotrack_user_profile', AppState.userProfile);
+            await refreshSummaryAndCharts();
+            showToast('🚪 Switched to Guest Student profile.');
+            return;
+          }
+        } catch (err) {
+          console.warn('Could not switch to Guest profile in SQLite:', err);
+        }
+      }
+
+      AppState.userProfile = {
+        id: null,
+        name: 'Guest Student',
+        email: 'guest@ecotrack.local',
+        college: 'Guest Campus',
+        greenPoints: 0,
+        streakDays: 0,
+      };
+      AppState.activities = [];
+      AppState.history = [];
+      Storage.set('ecotrack_user_profile', AppState.userProfile);
+      Storage.set('ecotrack_activities', []);
+      Storage.set('ecotrack_history', []);
+      await refreshSummaryAndCharts();
       showToast('🚪 Logged out to Guest Student Profile.');
     });
   }

@@ -324,11 +324,11 @@ const CarbonCharts = {
     this.predictionChart = new Chart(ctx, {
       type: 'line',
       data: {
-        labels: predData.forecastLabels,
+        labels: (predData && predData.forecastLabels) ? predData.forecastLabels : [],
         datasets: [
           {
             label: 'Projected (Current Habits)',
-            data: predData.baselineForecast,
+            data: (predData && predData.baselineForecast) ? predData.baselineForecast : [],
             borderColor: '#f59e0b',
             backgroundColor: 'rgba(245, 158, 11, 0.08)',
             borderWidth: 2,
@@ -340,7 +340,7 @@ const CarbonCharts = {
           },
           {
             label: 'AI-Guided Forecast (With Habits Adopted)',
-            data: predData.optimizedForecast,
+            data: (predData && predData.optimizedForecast) ? predData.optimizedForecast : [],
             borderColor: '#10b981',
             backgroundColor: ecoGrad,
             borderWidth: 3,
@@ -407,9 +407,9 @@ const CarbonCharts = {
       this.renderPredictionChart(predData);
       return;
     }
-    this.predictionChart.data.labels = predData.forecastLabels;
-    this.predictionChart.data.datasets[0].data = predData.baselineForecast;
-    this.predictionChart.data.datasets[1].data = predData.optimizedForecast;
+    this.predictionChart.data.labels = (predData && predData.forecastLabels) ? predData.forecastLabels : [];
+    this.predictionChart.data.datasets[0].data = (predData && predData.baselineForecast) ? predData.baselineForecast : [];
+    this.predictionChart.data.datasets[1].data = (predData && predData.optimizedForecast) ? predData.optimizedForecast : [];
     this.predictionChart.update();
   },
 

@@ -29,7 +29,17 @@ from db.database import (
     list_activities,
     delete_activity,
     daily_totals,
-    get_default_db_path
+    get_default_db_path,
+    get_user,
+    upsert_user,
+    award_user_points,
+    list_users_leaderboard,
+)
+from ml.predictor import (
+    ensure_artifacts,
+    get_model_info,
+    predict_lifestyle,
+    benchmark_daily_co2e,
 )
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -73,8 +83,9 @@ def get_db_path():
     os.makedirs(os.path.dirname(target_path), exist_ok=True)
     return target_path
 
-# Automatically initialize database at startup
+# Automatically initialize database and trained ML artifacts at startup
 init_db(get_db_path())
+ensure_artifacts()
 
 def parse_json_object():
     """Validates that incoming POST request has a non-empty JSON object body."""
@@ -308,6 +319,14 @@ def create_activity():
     factor = factor_entry["factor"] if isinstance(factor_entry, dict) else factor_entry
     co2e = round(amount * factor, 3)
 
+    raw_user_id = data.get("userId", data.get("user_id", 1))
+    try:
+        user_id = int(raw_user_id)
+        if user_id < 1:
+            return jsonify({"error": "Field 'userId' must be a positive integer"}), 400
+    except (TypeError, ValueError):
+        return jsonify({"error": "Field 'userId' must be an integer"}), 400
+
     saved_row = insert_activity(
         category=category,
         sub_type=sub_type,
@@ -315,15 +334,18 @@ def create_activity():
         co2e=co2e,
         logged_at=logged_at,
         period=period,
+        user_id=user_id,
         db_path=get_db_path()
     )
+    # Award +10 green points in SQLite for every logged activity
+    award_user_points(user_id=user_id, delta=10, db_path=get_db_path())
 
     return jsonify(saved_row), 201
 
 @app.route("/api/activities", methods=["GET"])
 def get_activities():
     """
-    Returns logged activities newest first, with optional limit and category filters.
+    Returns logged activities newest first, with optional limit, category, and userId filters.
     """
     db_conf = CONFIG.get("database", {})
     default_limit = db_conf.get("default_list_limit", 50)
@@ -349,7 +371,15 @@ def get_activities():
             valid_cats = sorted(categories.keys())
             return jsonify({"error": f"Unknown category '{category}'. Valid categories: {valid_cats}"}), 400
 
-    activities = list_activities(limit=limit, category=category, db_path=get_db_path())
+    raw_user_id = request.args.get("userId", request.args.get("user_id", "1"))
+    try:
+        user_id = int(raw_user_id)
+        if user_id < 1:
+            return jsonify({"error": "Query parameter 'userId' must be a positive integer"}), 400
+    except (ValueError, TypeError):
+        return jsonify({"error": "Query parameter 'userId' must be an integer"}), 400
+
+    activities = list_activities(limit=limit, category=category, user_id=user_id, db_path=get_db_path())
     return jsonify(activities), 200
 
 @app.route("/api/activities/<int:activity_id>", methods=["DELETE"])
@@ -357,7 +387,15 @@ def remove_activity(activity_id):
     """
     Deletes an activity by ID. Returns 200 with {"deleted": activity_id} or 404 if missing.
     """
-    deleted = delete_activity(activity_id, db_path=get_db_path())
+    raw_user_id = request.args.get("userId", request.args.get("user_id", "1"))
+    try:
+        user_id = int(raw_user_id)
+        if user_id < 1:
+            return jsonify({"error": "Query parameter 'userId' must be a positive integer"}), 400
+    except (ValueError, TypeError):
+        return jsonify({"error": "Query parameter 'userId' must be an integer"}), 400
+
+    deleted = delete_activity(activity_id, user_id=user_id, db_path=get_db_path())
     if not deleted:
         return jsonify({"error": f"Activity with id {activity_id} not found"}), 404
     return jsonify({"deleted": activity_id}), 200
@@ -385,7 +423,15 @@ def get_summary():
     else:
         days = 14
 
-    summary_list = daily_totals(days=days, db_path=get_db_path())
+    raw_user_id = request.args.get("userId", request.args.get("user_id", "1"))
+    try:
+        user_id = int(raw_user_id)
+        if user_id < 1:
+            return jsonify({"error": "Query parameter 'userId' must be a positive integer"}), 400
+    except (ValueError, TypeError):
+        return jsonify({"error": "Query parameter 'userId' must be an integer"}), 400
+
+    summary_list = daily_totals(days=days, user_id=user_id, db_path=get_db_path())
     return jsonify(summary_list), 200
 
 # 7. Machine Learning Prediction URL: Uses Scikit-learn to forecast future trend
@@ -535,6 +581,105 @@ def get_recommendations():
         "dominantCategory": dominant_cat,
         "recommendations": formatted_recs
     })
+
+# 9. Real Database Users & Leaderboard Endpoints (Zero Demo Peers)
+@app.route("/api/users/<int:user_id>", methods=["GET"])
+def get_user_profile(user_id):
+    """Returns a user profile from SQLite."""
+    db_path = get_db_path()
+    init_db(db_path)
+    user = get_user(user_id=user_id, db_path=db_path)
+    if not user:
+        return jsonify({"error": f"User {user_id} not found"}), 404
+    return jsonify(user), 200
+
+@app.route("/api/users", methods=["POST"])
+def create_or_update_user():
+    """Creates or updates a real user profile in SQLite matched by email."""
+    data, err = parse_json_object()
+    if err:
+        return jsonify({"error": err}), 400
+
+    name = data.get("name")
+    email = data.get("email")
+    college = data.get("college", "VIT Pune")
+
+    if not isinstance(name, str) or not name.strip():
+        return jsonify({"error": "Field 'name' must be a non-empty string"}), 400
+    if not isinstance(email, str) or "@" not in email or not email.strip():
+        return jsonify({"error": "Field 'email' must be a valid email address"}), 400
+    if college is not None and not isinstance(college, str):
+        return jsonify({"error": "Field 'college' must be a string"}), 400
+
+    db_path = get_db_path()
+    init_db(db_path)
+    user = upsert_user(name=name, email=email, college=college or "VIT Pune", db_path=db_path)
+    return jsonify(user), 200
+
+@app.route("/api/users/<int:user_id>/points", methods=["POST"])
+def update_user_points(user_id):
+    """Persists green points and optional streak increments in SQLite."""
+    data, err = parse_json_object()
+    if err:
+        return jsonify({"error": err}), 400
+
+    delta = data.get("delta", 0)
+    if delta is None or isinstance(delta, bool) or not isinstance(delta, (int, float)):
+        return jsonify({"error": "Field 'delta' must be an integer"}), 400
+    delta_int = int(delta)
+    if delta_int < -1000 or delta_int > 1000:
+        return jsonify({"error": "Field 'delta' must be between -1000 and 1000"}), 400
+
+    inc_streak = bool(data.get("incrementStreak", False))
+    db_path = get_db_path()
+    init_db(db_path)
+    user = award_user_points(user_id=user_id, delta=delta_int, increment_streak=inc_streak, db_path=db_path)
+    if not user:
+        return jsonify({"error": f"User {user_id} not found"}), 404
+    return jsonify(user), 200
+
+@app.route("/api/leaderboard", methods=["GET"])
+def get_leaderboard():
+    """Returns real SQLite users ranked by green_points + dataset percentile benchmarks."""
+    db_path = get_db_path()
+    init_db(db_path)
+    users = list_users_leaderboard(db_path=db_path)
+    ml_info = get_model_info()
+    for entry in users:
+        if entry["activeDays"] > 0:
+            entry["datasetBenchmark"] = benchmark_daily_co2e(entry["avgDailyCo2e"])
+        else:
+            entry["datasetBenchmark"] = None
+
+    return jsonify({
+        "source": "sqlite_users",
+        "explorers": users,
+        "datasetSummary": {
+            "datasetName": ml_info["datasetName"],
+            "rowCount": ml_info["rowCount"],
+            "targetDailyStats": ml_info["targetDailyStats"],
+            "targetMonthlyStats": ml_info["targetMonthlyStats"],
+        }
+    }), 200
+
+# 10. Dataset-Trained Scikit-Learn Model Endpoints
+@app.route("/api/ml/info", methods=["GET"])
+def get_ml_model_info():
+    """Returns metadata, held-out test metrics, feature options, and dataset stats."""
+    return jsonify(get_model_info()), 200
+
+@app.route("/api/ml/estimate", methods=["POST"])
+def estimate_lifestyle_co2e():
+    """Predicts monthly & daily CO2e using HistGradientBoostingRegressor trained on 10,000 records."""
+    data, err = parse_json_object()
+    if err:
+        return jsonify({"error": err}), 400
+
+    try:
+        result = predict_lifestyle(data)
+        return jsonify(result), 200
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
 
 if __name__ == "__main__":
     server_conf = CONFIG["server"]

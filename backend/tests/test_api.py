@@ -697,5 +697,99 @@ class TestEcoTrackAPI(unittest.TestCase):
             if os.path.exists(old_db_path):
                 os.remove(old_db_path)
 
+    # -------------------------------------------------------------------------
+    # STEP 3: Dataset-Trained ML & Real SQLite Leaderboard Tests
+    # -------------------------------------------------------------------------
+
+    def test_ml_info_returns_trained_dataset_metrics(self):
+        """GET /api/ml/info returns HistGradientBoostingRegressor metrics trained on 10,000 rows."""
+        res = self.client.get("/api/ml/info")
+        self.assertEqual(res.status_code, 200)
+        data = res.get_json()
+        self.assertEqual(data["rowCount"], 10000)
+        self.assertEqual(data["selectedModel"], "HistGradientBoostingRegressor")
+        self.assertGreater(data["metrics"]["r2"], 0.95)
+        self.assertGreater(len(data["topFeatureDrivers"]), 0)
+        self.assertIn("targetDailyStats", data)
+
+    def test_ml_estimate_high_vs_low_profile(self):
+        """POST /api/ml/estimate predicts higher CO2e for high-emission lifestyle than low-emission lifestyle."""
+        high_res = self.client.post("/api/ml/estimate", json={
+            "Diet": "omnivore",
+            "Transport": "private",
+            "Vehicle Type": "diesel",
+            "Vehicle Monthly Distance Km": 2500,
+            "Heating Energy Source": "coal",
+            "Frequency of Traveling by Air": "very frequently",
+            "Energy efficiency": "No",
+            "Recycling": []
+        })
+        self.assertEqual(high_res.status_code, 200)
+        high_data = high_res.get_json()
+
+        low_res = self.client.post("/api/ml/estimate", json={
+            "Diet": "vegan",
+            "Transport": "walk/bicycle",
+            "Vehicle Monthly Distance Km": 10,
+            "Heating Energy Source": "electricity",
+            "Frequency of Traveling by Air": "never",
+            "Energy efficiency": "Yes",
+            "Recycling": ["Paper", "Plastic", "Glass", "Metal"]
+        })
+        self.assertEqual(low_res.status_code, 200)
+        low_data = low_res.get_json()
+
+        self.assertGreater(high_data["predictedMonthlyCo2e"], low_data["predictedMonthlyCo2e"])
+        self.assertGreater(low_data["betterThanDatasetPct"], high_data["betterThanDatasetPct"])
+        self.assertGreater(len(high_data["counterfactualScenarios"]), 0)
+
+    def test_ml_estimate_rejects_negative_distance(self):
+        """POST /api/ml/estimate rejects negative numeric inputs with 400."""
+        res = self.client.post("/api/ml/estimate", json={"Vehicle Monthly Distance Km": -50})
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("error", res.get_json())
+
+    def test_real_sqlite_users_and_leaderboard_no_demo_peers(self):
+        """GET /api/leaderboard returns only real SQLite users and reflects activity/points updates."""
+        res0 = self.client.get("/api/leaderboard")
+        self.assertEqual(res0.status_code, 200)
+        lb0 = res0.get_json()
+        self.assertEqual(lb0["source"], "sqlite_users")
+        self.assertEqual(len(lb0["explorers"]), 1)
+        self.assertEqual(lb0["explorers"][0]["name"], "Pratik")
+        self.assertEqual(lb0["datasetSummary"]["rowCount"], 10000)
+
+        # Create a second real user and award points + log activity
+        u2_res = self.client.post("/api/users", json={
+            "name": "Ananya",
+            "email": "ananya@vit.edu",
+            "college": "VIT Pune"
+        })
+        self.assertEqual(u2_res.status_code, 200)
+        u2 = u2_res.get_json()
+        u2_id = u2["id"]
+
+        act_res = self.client.post("/api/activities", json={
+            "userId": u2_id,
+            "category": "transport",
+            "subType": "metro_train",
+            "amount": 10
+        })
+        self.assertEqual(act_res.status_code, 201)
+
+        pts_res = self.client.post(f"/api/users/{u2_id}/points", json={"delta": 50, "incrementStreak": True})
+        self.assertEqual(pts_res.status_code, 200)
+        self.assertEqual(pts_res.get_json()["greenPoints"], 60)
+        self.assertEqual(pts_res.get_json()["streakDays"], 1)
+
+        res1 = self.client.get("/api/leaderboard")
+        self.assertEqual(res1.status_code, 200)
+        explorers = res1.get_json()["explorers"]
+        self.assertEqual(len(explorers), 2)
+        self.assertEqual(explorers[0]["name"], "Ananya")
+        self.assertEqual(explorers[0]["greenPoints"], 60)
+        self.assertEqual(explorers[0]["activityCount"], 1)
+        self.assertIsNotNone(explorers[0]["datasetBenchmark"])
+
 if __name__ == "__main__":
     unittest.main()

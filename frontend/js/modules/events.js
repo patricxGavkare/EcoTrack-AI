@@ -12,7 +12,11 @@ import {
   renderHistorySummary,
   renderActivityTable,
   renderTodayMiniList,
+  renderBadges,
+  renderChallenges,
   renderLeaderboard,
+  refreshLeaderboard,
+  runMLEstimateFromForm,
   updateFuturePredictions,
   refreshSummaryAndCharts
 } from './dashboard.js';
@@ -34,6 +38,7 @@ export function switchTab(tabKey) {
 
   if (tabKey === 'leaderboard') {
     renderLeaderboard();
+    refreshLeaderboard();
   }
 
   // 1. Update Segmented Nav Buttons
@@ -88,12 +93,13 @@ export function setupEventListeners() {
     }
   });
 
-  // 2. Time Range Toggle (7D / 14D)
-  document.querySelectorAll('.btn-range-toggle').forEach(btn => {
+  // 2. Time Range Toggle (7D / 14D) — scoped to [data-range] so History mode toggles don't collide
+  const rangeBtns = document.querySelectorAll('.btn-range-toggle[data-range]');
+  rangeBtns.forEach(btn => {
     btn.addEventListener('click', (e) => {
-      document.querySelectorAll('.btn-range-toggle').forEach(b => b.classList.remove('active'));
+      rangeBtns.forEach(b => b.classList.remove('active'));
       e.currentTarget.classList.add('active');
-      AppState.timeRange = parseInt(e.currentTarget.dataset.range, 10);
+      AppState.timeRange = parseInt(e.currentTarget.dataset.range, 10) || 7;
       if (window.CarbonCharts) {
         window.CarbonCharts.renderTrendChart(AppState.history, AppState.timeRange);
       }
@@ -185,6 +191,32 @@ export function setupEventListeners() {
     showToast('Exported activity ledger to CSV.');
   });
 
+  // 4c. Dataset-Trained ML Lifestyle Estimator Form
+  const mlForm = DOM.mlEstimatorForm;
+  if (mlForm) {
+    const syncVehicleToggle = () => {
+      const transportSel = mlForm.querySelector('#mlInputTransport');
+      const vehicleSel = mlForm.querySelector('#mlInputVehicleType');
+      if (transportSel && vehicleSel) {
+        const isPrivate = transportSel.value === 'private';
+        vehicleSel.disabled = !isPrivate;
+        if (!isPrivate) vehicleSel.value = 'none';
+        else if (vehicleSel.value === 'none') vehicleSel.value = 'petrol';
+      }
+    };
+    syncVehicleToggle();
+
+    mlForm.addEventListener('change', () => {
+      syncVehicleToggle();
+      runMLEstimateFromForm();
+    });
+    mlForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      syncVehicleToggle();
+      runMLEstimateFromForm();
+    });
+  }
+
   // 5. Activity Table Deletion Delegation
   DOM.activityTableBody?.addEventListener('click', async (e) => {
     const btn = e.target.closest('.btn-delete-activity');
@@ -196,9 +228,10 @@ export function setupEventListeners() {
     const numId = parseInt(rawId, 10);
     const isServerId = !isNaN(numId) && String(numId) === rawId.trim();
 
+    const userId = AppState.userProfile.id || 1;
     if (isServerId && AppState.isOnline) {
       try {
-        await API.deleteActivity(numId);
+        await API.deleteActivity(numId, userId);
         showToast(`🗑️ Activity #${numId} deleted from server.`);
       } catch (err) {
         console.warn('Server deletion failed:', err);
@@ -218,8 +251,12 @@ export function setupEventListeners() {
     } else {
       renderKPIs();
       renderHistorySummary();
+      renderBadges();
+      renderChallenges();
       renderActivityTable();
       renderTodayMiniList();
+      renderLeaderboard();
+      updateFuturePredictions();
     }
   });
 }

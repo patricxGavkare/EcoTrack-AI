@@ -51,6 +51,29 @@ def init_db(db_path=None):
         if "period" not in columns:
             cursor.execute("ALTER TABLE activities ADD COLUMN period TEXT NOT NULL DEFAULT 'daily'")
             cursor.execute("UPDATE activities SET period = 'daily' WHERE period IS NULL OR period = ''")
+
+        # Seed primary user record from actual logged activities if users table is empty
+        cursor.execute("SELECT COUNT(*) AS cnt FROM users")
+        if cursor.fetchone()["cnt"] == 0:
+            cursor.execute(
+                """
+                SELECT COUNT(*) AS act_cnt,
+                       COUNT(DISTINCT SUBSTR(logged_at, 1, 10)) AS day_cnt
+                FROM activities
+                WHERE user_id = 1
+                """
+            )
+            stats = cursor.fetchone()
+            act_cnt = int(stats["act_cnt"] or 0)
+            day_cnt = int(stats["day_cnt"] or 0)
+            initial_points = act_cnt * 15
+            cursor.execute(
+                """
+                INSERT INTO users (id, name, email, college, green_points, streak_days)
+                VALUES (1, ?, ?, ?, ?, ?)
+                """,
+                ("Pratik", "pratikgavkare28@gmail.com", "VIT Pune", initial_points, day_cnt),
+            )
         conn.commit()
     finally:
         conn.close()
@@ -235,5 +258,147 @@ def daily_totals(days=14, user_id=1, db_path=None):
                 summary_map[d][cat] = round(summary_map[d][cat], 3)
 
         return [summary_map[d] for d in date_list]
+    finally:
+        conn.close()
+
+
+def _user_row_to_dict(row):
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "email": row["email"],
+        "college": row["college"],
+        "greenPoints": int(row["green_points"] or 0),
+        "green_points": int(row["green_points"] or 0),
+        "streakDays": int(row["streak_days"] or 0),
+        "streak_days": int(row["streak_days"] or 0),
+        "createdAt": row["created_at"],
+    }
+
+
+def get_user(user_id=1, db_path=None):
+    """Fetches a single user profile by ID."""
+    conn = get_connection(db_path)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT id, name, email, college, green_points, streak_days, created_at FROM users WHERE id = ?",
+            (user_id,),
+        )
+        row = cursor.fetchone()
+        return _user_row_to_dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def upsert_user(name, email, college="VIT Pune", db_path=None):
+    """Creates a new user or updates an existing user matched by email."""
+    clean_name = name.strip()
+    clean_email = email.strip().lower()
+    clean_college = (college or "VIT Pune").strip() or "VIT Pune"
+
+    conn = get_connection(db_path)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT id, name, email, college, green_points, streak_days, created_at FROM users WHERE LOWER(email) = ?",
+            (clean_email,),
+        )
+        existing = cursor.fetchone()
+        if existing:
+            cursor.execute(
+                "UPDATE users SET name = ?, college = ? WHERE id = ?",
+                (clean_name, clean_college, existing["id"]),
+            )
+            conn.commit()
+            cursor.execute(
+                "SELECT id, name, email, college, green_points, streak_days, created_at FROM users WHERE id = ?",
+                (existing["id"],),
+            )
+            return _user_row_to_dict(cursor.fetchone())
+
+        cursor.execute(
+            """
+            INSERT INTO users (name, email, college, green_points, streak_days)
+            VALUES (?, ?, ?, 0, 0)
+            """,
+            (clean_name, clean_email, clean_college),
+        )
+        conn.commit()
+        new_id = cursor.lastrowid
+        cursor.execute(
+            "SELECT id, name, email, college, green_points, streak_days, created_at FROM users WHERE id = ?",
+            (new_id,),
+        )
+        return _user_row_to_dict(cursor.fetchone())
+    finally:
+        conn.close()
+
+
+def award_user_points(user_id=1, delta=0, increment_streak=False, db_path=None):
+    """Adjusts green_points (clamped >= 0) and optionally increments streak_days."""
+    conn = get_connection(db_path)
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, green_points, streak_days FROM users WHERE id = ?", (user_id,))
+        row = cursor.fetchone()
+        if not row:
+            return None
+        new_points = max(0, int(row["green_points"] or 0) + int(delta))
+        new_streak = int(row["streak_days"] or 0) + (1 if increment_streak else 0)
+        cursor.execute(
+            "UPDATE users SET green_points = ?, streak_days = ? WHERE id = ?",
+            (new_points, new_streak, user_id),
+        )
+        conn.commit()
+        return get_user(user_id=user_id, db_path=db_path)
+    finally:
+        conn.close()
+
+
+def list_users_leaderboard(db_path=None):
+    """Returns all real database users ranked by green_points and streak_days with activity stats."""
+    conn = get_connection(db_path)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT u.id,
+                   u.name,
+                   u.email,
+                   u.college,
+                   u.green_points,
+                   u.streak_days,
+                   u.created_at,
+                   COUNT(a.id) AS activity_count,
+                   COALESCE(SUM(a.co2e), 0.0) AS total_co2e,
+                   COUNT(DISTINCT SUBSTR(a.logged_at, 1, 10)) AS active_days
+            FROM users u
+            LEFT JOIN activities a ON a.user_id = u.id
+            GROUP BY u.id
+            ORDER BY u.green_points DESC, u.streak_days DESC, u.id ASC
+            """
+        )
+        rows = cursor.fetchall()
+        results = []
+        for idx, r in enumerate(rows, start=1):
+            act_cnt = int(r["activity_count"] or 0)
+            active_days = int(r["active_days"] or 0)
+            total_co2e = round(float(r["total_co2e"] or 0.0), 2)
+            avg_daily = round(total_co2e / active_days, 2) if active_days > 0 else 0.0
+            results.append({
+                "rank": idx,
+                "id": r["id"],
+                "name": r["name"],
+                "email": r["email"],
+                "college": r["college"],
+                "greenPoints": int(r["green_points"] or 0),
+                "streakDays": int(r["streak_days"] or 0),
+                "activityCount": act_cnt,
+                "activeDays": active_days,
+                "totalCo2e": total_co2e,
+                "avgDailyCo2e": avg_daily,
+            })
+        return results
     finally:
         conn.close()

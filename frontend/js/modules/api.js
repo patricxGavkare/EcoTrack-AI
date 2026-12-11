@@ -13,7 +13,7 @@ export class ApiError extends Error {
 }
 
 const BASE_URL = '/api';
-const DEFAULT_TIMEOUT_MS = 3000;
+const DEFAULT_TIMEOUT_MS = 5000;
 
 async function request(endpoint, options = {}) {
   const timeoutMs = options.timeout || DEFAULT_TIMEOUT_MS;
@@ -75,18 +75,19 @@ export const API = {
     const params = new URLSearchParams();
     if (options.limit) params.set('limit', options.limit);
     if (options.category) params.set('category', options.category);
+    if (options.userId) params.set('userId', options.userId);
     const query = params.toString() ? `?${params.toString()}` : '';
     return request(`/activities${query}`);
   },
 
-  deleteActivity(id) {
-    return request(`/activities/${id}`, {
+  deleteActivity(id, userId = 1) {
+    return request(`/activities/${id}?userId=${encodeURIComponent(userId)}`, {
       method: 'DELETE'
     });
   },
 
-  getSummary(days = 14) {
-    return request(`/summary?days=${encodeURIComponent(days)}`);
+  getSummary(days = 14, userId = 1) {
+    return request(`/summary?days=${encodeURIComponent(days)}&userId=${encodeURIComponent(userId)}`);
   },
 
   predict(history, modifiers = {}) {
@@ -100,6 +101,39 @@ export const API = {
     return request('/recommendations', {
       method: 'POST',
       body: JSON.stringify({ dominantCategory })
+    });
+  },
+
+  getUser(userId = 1) {
+    return request(`/users/${encodeURIComponent(userId)}`);
+  },
+
+  upsertUser(userData) {
+    return request('/users', {
+      method: 'POST',
+      body: JSON.stringify(userData)
+    });
+  },
+
+  awardPoints(userId = 1, delta = 0, incrementStreak = false) {
+    return request(`/users/${encodeURIComponent(userId)}/points`, {
+      method: 'POST',
+      body: JSON.stringify({ delta, incrementStreak })
+    });
+  },
+
+  getLeaderboard() {
+    return request('/leaderboard');
+  },
+
+  getMLInfo() {
+    return request('/ml/info');
+  },
+
+  estimateLifestyle(profile) {
+    return request('/ml/estimate', {
+      method: 'POST',
+      body: JSON.stringify(profile)
     });
   }
 };

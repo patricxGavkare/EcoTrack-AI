@@ -12,7 +12,9 @@ export const AppState = {
   activities: [],
   badges: [],
   challenges: [],
-  leaderboardPeers: [],
+  leaderboard: { explorers: [], datasetSummary: null },
+  mlInfo: null,
+  mlEstimate: null,
   userProfile: {},
   whatIfModifiers: {
     transportReduction: 0,
@@ -140,28 +142,41 @@ export function initDOM() {
     leaderboardRankSubtitle: document.getElementById('leaderboardRankSubtitle'),
     leaderboardUserPointsPill: document.getElementById('leaderboardUserPointsPill'),
     leaderboardUserStreakPill: document.getElementById('leaderboardUserStreakPill'),
-    leaderboardList: document.getElementById('leaderboardList')
+    leaderboardList: document.getElementById('leaderboardList'),
+    leaderboardDatasetBenchmark: document.getElementById('leaderboardDatasetBenchmark'),
+
+    // Dataset-Trained ML Estimator Elements
+    mlModelMetaBadge: document.getElementById('mlModelMetaBadge'),
+    mlEstimatorForm: document.getElementById('mlEstimatorForm'),
+    mlPredictedMonthly: document.getElementById('mlPredictedMonthly'),
+    mlPredictedDaily: document.getElementById('mlPredictedDaily'),
+    mlDatasetPercentile: document.getElementById('mlDatasetPercentile'),
+    mlScenariosList: document.getElementById('mlScenariosList'),
+    mlDriversList: document.getElementById('mlDriversList')
   };
 
   Object.assign(DOM, elements);
 }
 
 export function initData() {
-  const mock = window.MockData || { history14Days: [], recentActivities: [], badges: [], challenges: [], leaderboardPeers: [] };
+  const mock = window.MockData || { history14Days: [], recentActivities: [], badges: [], challenges: [] };
 
-  AppState.history = Storage.get('ecotrack_history', [...mock.history14Days]);
-  AppState.activities = Storage.get('ecotrack_activities', [...mock.recentActivities]);
-  AppState.badges = [...mock.badges];
-  AppState.challenges = [...mock.challenges];
-  AppState.leaderboardPeers = [...(mock.leaderboardPeers || [])];
+  AppState.history = Storage.get('ecotrack_history', []);
+  AppState.activities = Storage.get('ecotrack_activities', []);
+  AppState.badges = [...(mock.badges || [])];
+  AppState.challenges = [...(mock.challenges || [])];
+  AppState.leaderboard = Storage.get('ecotrack_leaderboard', { explorers: [], datasetSummary: null });
 
   const defaultProfile = {
+    id: 1,
     name: 'Pratik',
     email: 'pratikgavkare28@gmail.com',
     college: 'VIT Pune',
-    streakDays: 8,
-    greenPoints: 460
+    streakDays: 0,
+    greenPoints: 0
   };
 
-  AppState.userProfile = Storage.get('ecotrack_user_profile', defaultProfile);
+  const savedProfile = Storage.get('ecotrack_user_profile', defaultProfile);
+  if (!savedProfile.id) savedProfile.id = 1;
+  AppState.userProfile = savedProfile;
 }

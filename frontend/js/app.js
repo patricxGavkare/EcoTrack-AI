@@ -16,6 +16,7 @@ import {
   renderActivityTable,
   renderTodayMiniList,
   renderLeaderboard,
+  refreshMLInfo,
   updateFuturePredictions,
   refreshSummaryAndCharts
 } from './modules/dashboard.js';
@@ -122,11 +123,32 @@ async function init() {
       initMonthlyLogger();
     }
 
-    // 4. Sync any activities logged while offline
+    // 4. Hydrate active SQLite user profile
+    const activeId = AppState.userProfile.id || 1;
+    try {
+      let dbUser = null;
+      try {
+        dbUser = await API.getUser(activeId);
+      } catch (innerErr) {
+        if (activeId !== 1) dbUser = await API.getUser(1);
+        else throw innerErr;
+      }
+      if (dbUser && dbUser.id) {
+        AppState.userProfile = { ...AppState.userProfile, ...dbUser };
+        Storage.set('ecotrack_user_profile', AppState.userProfile);
+      }
+    } catch (e) {
+      console.warn('Could not load user profile from SQLite:', e);
+    }
+
+    // 5. Sync any activities logged while offline
     await syncPendingActivities();
 
-    // 5. Hydrate 14-day history from continuous summary
+    // 6. Hydrate real SQLite 14-day summary, activities, and leaderboard
     await refreshSummaryAndCharts();
+
+    // 7. Hydrate Dataset-Trained Scikit-Learn Model info & predictions
+    await refreshMLInfo();
 
   } catch (err) {
     console.warn('Backend unavailable or network error. Using local offline engines.', err);
