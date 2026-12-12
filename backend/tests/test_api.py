@@ -791,5 +791,105 @@ class TestEcoTrackAPI(unittest.TestCase):
         self.assertEqual(explorers[0]["activityCount"], 1)
         self.assertIsNotNone(explorers[0]["datasetBenchmark"])
 
+    # -------------------------------------------------------------------------
+    # STEP 4: Eco Tools Config, Daily Missions, Virtual Grove & Barcode Tests
+    # -------------------------------------------------------------------------
+
+    def test_tools_config_returns_externalized_constants(self):
+        """GET /api/tools/config returns verified calculator constants, missions, and guides."""
+        res = self.client.get("/api/tools/config")
+        self.assertEqual(res.status_code, 200)
+        data = res.get_json()
+        self.assertIn("calculators", data)
+        self.assertIn("dailyMissions", data)
+        self.assertIn("gamification", data)
+        self.assertIn("wasteSortingGuide", data)
+        self.assertIn("sustainableSwaps", data)
+        self.assertEqual(data["calculators"]["electricity"]["gridFactorKgPerKwh"], 0.727)
+        self.assertEqual(data["calculators"]["rainwater"]["cpheeoUrbanLpcd"], 135)
+        self.assertGreaterEqual(len(data["dailyMissions"]), 4)
+
+    def test_missions_list_and_idempotent_completion_with_virtual_grove(self):
+        """GET /api/missions and POST /api/missions/<id>/complete persist XP, streaks, and grove idempotently."""
+        res0 = self.client.get("/api/missions?userId=1&date=2026-12-11")
+        self.assertEqual(res0.status_code, 200)
+        m0 = res0.get_json()
+        self.assertEqual(m0["completedCount"], 0)
+        self.assertEqual(m0["levelInfo"]["level"], 1)
+        self.assertEqual(m0["grove"]["treesGrown"], 0)
+
+        # Complete first mission (+30 XP)
+        c1 = self.client.post("/api/missions/mission_active_commute/complete", json={"userId": 1, "date": "2026-12-11"})
+        self.assertEqual(c1.status_code, 200)
+        d1 = c1.get_json()
+        self.assertFalse(d1["alreadyCompleted"])
+        self.assertEqual(d1["xpAwarded"], 30)
+        self.assertEqual(d1["user"]["greenPoints"], 30)
+        self.assertEqual(d1["user"]["streakDays"], 1)
+        self.assertEqual(d1["completedCount"], 1)
+
+        # Repeat same mission on same date -> idempotent (0 extra XP)
+        c1_dup = self.client.post("/api/missions/mission_active_commute/complete", json={"userId": 1, "date": "2026-12-11"})
+        self.assertEqual(c1_dup.status_code, 200)
+        d1_dup = c1_dup.get_json()
+        self.assertTrue(d1_dup["alreadyCompleted"])
+        self.assertEqual(d1_dup["xpAwarded"], 0)
+        self.assertEqual(d1_dup["user"]["greenPoints"], 30)
+
+        # Award +75 XP more via points endpoint to cross 100 XP threshold -> 1 virtual tree
+        self.client.post("/api/users/1/points", json={"delta": 75})
+        res1 = self.client.get("/api/missions?userId=1&date=2026-12-11")
+        self.assertEqual(res1.status_code, 200)
+        m1 = res1.get_json()
+        self.assertEqual(m1["greenPoints"], 105)
+        self.assertEqual(m1["grove"]["treesGrown"], 1)
+
+    def test_missions_invalid_date_and_unknown_mission(self):
+        """Invalid date returns 400 and unknown mission ID returns 404."""
+        bad_date = self.client.get("/api/missions?date=11-12-2026")
+        self.assertEqual(bad_date.status_code, 400)
+
+        bad_mission = self.client.post("/api/missions/nonexistent_mission/complete", json={"userId": 1})
+        self.assertEqual(bad_mission.status_code, 404)
+
+    def test_barcode_validation_and_mocked_openfoodfacts(self):
+        """GET /api/barcode rejects invalid format (400) and normalizes Open Food Facts responses."""
+        bad = self.client.get("/api/barcode/abc123")
+        self.assertEqual(bad.status_code, 400)
+
+        from unittest.mock import patch
+        sample_off = {
+            "status": 1,
+            "product": {
+                "product_name": "Sample Oat Drink",
+                "brands": "EcoBrand",
+                "quantity": "1 L",
+                "ecoscore_grade": "a",
+                "ecoscore_score": 84,
+                "nutriscore_grade": "b",
+                "packaging_tags": ["en:carton", "en:tetra-pak"],
+                "categories_tags": ["en:plant-based-beverages"],
+                "ecoscore_data": {
+                    "agribalyse": {
+                        "co2_total": 0.62,
+                        "co2_agriculture": 0.31,
+                        "co2_packaging": 0.12
+                    }
+                }
+            }
+        }
+        with patch("app.fetch_openfoodfacts_product", return_value=sample_off):
+            ok = self.client.get("/api/barcode/3017620422003")
+            self.assertEqual(ok.status_code, 200)
+            payload = ok.get_json()
+            self.assertEqual(payload["productName"], "Sample Oat Drink")
+            self.assertEqual(payload["ecoscoreGrade"], "a")
+            self.assertEqual(payload["agribalyseCo2Total"], 0.62)
+            self.assertIn("carton", payload["packagingTags"])
+
+        with patch("app.fetch_openfoodfacts_product", return_value={"status": 0}):
+            missing = self.client.get("/api/barcode/9999999999999")
+            self.assertEqual(missing.status_code, 404)
+
 if __name__ == "__main__":
     unittest.main()

@@ -30,7 +30,7 @@
   </script>
 
   <!-- CSS Stylesheet -->
-  <link rel="stylesheet" href="css/styles.css?v=apple7">
+  <link rel="stylesheet" href="css/styles.css?v=apple8">
   
   <!-- Chart.js library for graphs -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -62,6 +62,10 @@
         <button class="nav-segment-btn" data-tab="logger">
           <span class="nav-status-dot"></span>
           <span>Daily Logger</span>
+        </button>
+        <button class="nav-segment-btn" data-tab="eco-tools">
+          <span class="nav-status-dot"></span>
+          <span>Eco Tools</span>
         </button>
         <button class="nav-segment-btn" data-tab="ai-simulator">
           <span class="nav-status-dot"></span>
@@ -116,6 +120,9 @@
             </button>
             <button class="pdc-icon-box" data-tab-target="logger">
               <span class="pdc-box-label">Daily Log</span>
+            </button>
+            <button class="pdc-icon-box" data-tab-target="eco-tools">
+              <span class="pdc-box-label">Eco Tools</span>
             </button>
             <button class="pdc-icon-box" data-tab-target="ai-simulator">
               <span class="pdc-box-label">Forecast</span>
@@ -240,7 +247,7 @@
             </div>
             <div class="kpi-footer">
               <span class="trend-badge positive" id="weeklyTrendBadge">−18.2%</span>
-              <span>reduction vs prior period</span>
+              <span id="weeklyTrendLabel">reduction vs prior period</span>
             </div>
           </div>
         </div>
@@ -259,7 +266,7 @@
               <span class="kpi-unit">pts</span>
             </div>
             <div class="kpi-footer">
-              <span>Scholar rank • Level 3</span>
+              <span id="userPointsRankSub">Level 1 · Seedling Explorer</span>
             </div>
           </div>
         </div>
@@ -317,6 +324,52 @@
         </div>
 
       </div>
+
+      <!-- Daily Micro-Missions, XP Level & Virtual Grove -->
+      <section class="missions-grove-grid" aria-label="Daily Micro-Missions and Virtual Grove">
+        <div class="panel-card missions-panel">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <span class="status-dot green"></span>
+              <div>
+                <h3 class="panel-title">Today's Eco Missions</h3>
+                <p class="panel-subtitle">Complete real-world daily actions to earn XP and build your streak</p>
+              </div>
+            </div>
+            <span class="trend-badge positive tabular-num" id="missionsProgressPill">0 / 4 done</span>
+          </div>
+
+          <div class="level-progress-wrap">
+            <div class="level-progress-head">
+              <span class="level-title-badge" id="levelTitleText">Level 1 · Seedling Explorer</span>
+              <span class="level-progress-sub tabular-num" id="levelProgressText">0 XP</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-bar-fill" id="levelProgressBarFill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="missions-cards-grid" id="missionsGrid"></div>
+        </div>
+
+        <div class="panel-card grove-panel">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <span class="status-dot green"></span>
+              <div>
+                <h3 class="panel-title">Virtual Grove</h3>
+                <p class="panel-subtitle">Milestone tracker · 1 tree per 100 XP</p>
+              </div>
+            </div>
+            <span class="grove-count-pill tabular-num" id="groveTreesDisplay">0 trees</span>
+          </div>
+          <div class="grove-visual-box" id="groveVisualRow"></div>
+          <p class="grove-next-text tabular-num" id="groveNextTreeText">100 XP to next virtual tree</p>
+          <p class="grove-disclaimer-text" id="groveDisclaimerText">
+            Virtual trees track your EcoTrack XP milestones (1 tree per 100 pts). They do not represent physical tree planting or carbon offsets.
+          </p>
+        </div>
+      </section>
 
     </div>
 
@@ -675,6 +728,351 @@
     </div>
 
     <!-- ====================================================================
+         TAB 2B: ECO TOOLS, BARCODE LCA & TRANSPARENCY
+         ==================================================================== -->
+    <div class="tab-view" id="tabEcoTools">
+
+      <div class="ecotools-hero-bar">
+        <div>
+          <h2 class="logger-hero-title">Eco Tools &amp; Household Calculators</h2>
+          <p class="logger-hero-sub">India-calibrated utility estimators (CEA v20.0 · MNRE · CGWB · EPA WARM) &amp; Open Food Facts barcode LCA</p>
+        </div>
+        <div class="ecotools-hero-actions">
+          <button type="button" class="btn-secondary" id="btnExportTxtReport">Export .TXT Snapshot</button>
+          <button type="button" class="btn-primary" id="btnPrintPdfReport">Print / Save PDF</button>
+        </div>
+      </div>
+
+      <div class="eco-subtab-bar" id="ecoToolsSubNav" role="tablist" aria-label="Eco Tools Sections">
+        <button type="button" class="eco-subtab-btn active" data-subtab="calculators">Household Calculators (8)</button>
+        <button type="button" class="eco-subtab-btn" data-subtab="barcode">Barcode LCA &amp; Waste Guide</button>
+        <button type="button" class="eco-subtab-btn" data-subtab="transparency">Swaps &amp; Factor Sources</button>
+      </div>
+
+      <!-- PANE 1: 8 Household Calculators -->
+      <div class="eco-subpane active" id="ecoToolsCalculatorsPane">
+        <div class="ecotools-grid">
+
+          <!-- Tool 1: Electricity Bill & Carbon -->
+          <div class="panel-card tool-card">
+            <div class="tool-card-head">
+              <span class="tool-num-badge">01 · ELECTRICITY</span>
+              <h3 class="panel-title">Electricity Bill &amp; Carbon (₹)</h3>
+            </div>
+            <div class="tool-form-row">
+              <div class="form-group">
+                <label class="form-label" for="toolElecKwh">Daily usage (kWh)</label>
+                <input type="number" class="form-input" id="toolElecKwh" min="0" step="0.5">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="toolElecTariff">Tariff (₹ / kWh)</label>
+                <input type="number" class="form-input" id="toolElecTariff" min="0" step="0.5">
+              </div>
+            </div>
+            <div class="tool-result-box">
+              <div><span class="tool-res-lbl">30-Day Bill</span><strong class="tool-res-val tabular-num" id="outElecBill">₹0</strong></div>
+              <div><span class="tool-res-lbl">30-Day Carbon</span><strong class="tool-res-val tabular-num" id="outElecCo2">0 kg</strong></div>
+            </div>
+            <div class="tool-res-note" id="outElecKwhMo"></div>
+          </div>
+
+          <!-- Tool 2: Rooftop Solar Savings & Payback -->
+          <div class="panel-card tool-card">
+            <div class="tool-card-head">
+              <span class="tool-num-badge">02 · SOLAR (MNRE)</span>
+              <h3 class="panel-title">Rooftop Solar &amp; Subsidy Payback</h3>
+            </div>
+            <div class="tool-form-row">
+              <div class="form-group">
+                <label class="form-label" for="toolSolarKw">System size (kWp)</label>
+                <input type="number" class="form-input" id="toolSolarKw" min="0.5" max="20" step="0.5">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="toolSolarUseKwh">Monthly use (kWh)</label>
+                <input type="number" class="form-input" id="toolSolarUseKwh" min="0" step="10">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="toolSolarTariff">Tariff (₹ / kWh)</label>
+                <input type="number" class="form-input" id="toolSolarTariff" min="0" step="0.5">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="toolSolarCostInr">Installed ₹ (blank = MNRE)</label>
+                <input type="number" class="form-input" id="toolSolarCostInr" min="0" step="5000" placeholder="Auto MNRE">
+              </div>
+            </div>
+            <div class="tool-result-box">
+              <div><span class="tool-res-lbl">Generation</span><strong class="tool-res-val tabular-num" id="outSolarMonthlyGen">0 kWh</strong></div>
+              <div><span class="tool-res-lbl">Monthly Savings</span><strong class="tool-res-val tabular-num" id="outSolarSavingsInr">₹0/mo</strong></div>
+              <div><span class="tool-res-lbl">Simple Payback</span><strong class="tool-res-val tabular-num" id="outSolarPayback">0 yrs</strong></div>
+              <div><span class="tool-res-lbl">Annual Avoided</span><strong class="tool-res-val tabular-num" id="outSolarCo2">0 kg/yr</strong></div>
+            </div>
+            <div class="tool-res-note" id="outSolarSubsidyNote"></div>
+          </div>
+
+          <!-- Tool 3: Commute Cost & Carbon Comparator -->
+          <div class="panel-card tool-card">
+            <div class="tool-card-head">
+              <span class="tool-num-badge">03 · COMMUTE ROI</span>
+              <h3 class="panel-title">Car vs. Transit Cost &amp; CO₂e</h3>
+            </div>
+            <div class="tool-form-row">
+              <div class="form-group">
+                <label class="form-label" for="toolCommuteKm">One-way km</label>
+                <input type="number" class="form-input" id="toolCommuteKm" min="0" step="1">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="toolCommuteMileage">Mileage (km/L)</label>
+                <input type="number" class="form-input" id="toolCommuteMileage" min="1" step="1">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="toolCommuteFuelPrice">Fuel (₹ / L)</label>
+                <input type="number" class="form-input" id="toolCommuteFuelPrice" min="0" step="1">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="toolCommuteTransitFare">Transit fare (₹/trip)</label>
+                <input type="number" class="form-input" id="toolCommuteTransitFare" min="0" step="5">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="toolCommuteDays">Workdays / month</label>
+                <input type="number" class="form-input" id="toolCommuteDays" min="1" max="31" step="1">
+              </div>
+            </div>
+            <div class="tool-result-box">
+              <div><span class="tool-res-lbl">Personal Car</span><strong class="tool-res-val tabular-num" id="outCommuteCarCost">₹0</strong></div>
+              <div><span class="tool-res-lbl">Public Transit</span><strong class="tool-res-val tabular-num" id="outCommuteTransitCost">₹0</strong></div>
+            </div>
+            <div class="tool-res-highlight tabular-num" id="outCommuteSavings"></div>
+          </div>
+
+          <!-- Tool 4: Rainwater Harvesting Planner -->
+          <div class="panel-card tool-card">
+            <div class="tool-card-head">
+              <span class="tool-num-badge">04 · RAINWATER (CGWB)</span>
+              <h3 class="panel-title">Rainwater Harvesting Planner</h3>
+            </div>
+            <div class="tool-form-row">
+              <div class="form-group">
+                <label class="form-label" for="toolRainArea">Roof area (m²)</label>
+                <input type="number" class="form-input" id="toolRainArea" min="1" step="5">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="toolRainMm">Annual rainfall (mm)</label>
+                <input type="number" class="form-input" id="toolRainMm" min="0" step="50">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="toolRainRoofType">Roof surface</label>
+                <select class="form-input" id="toolRainRoofType"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="toolRainMembers">Household size</label>
+                <input type="number" class="form-input" id="toolRainMembers" min="1" max="20" step="1">
+              </div>
+            </div>
+            <div class="tool-result-box">
+              <div><span class="tool-res-lbl">Harvestable Yield (90% net)</span><strong class="tool-res-val tabular-num" id="outRainAnnualLiters">0 L/yr</strong></div>
+            </div>
+            <div class="tool-res-note" id="outRainDaysCovered"></div>
+          </div>
+
+          <!-- Tool 5: Daily Water & Heating Estimator -->
+          <div class="panel-card tool-card">
+            <div class="tool-card-head">
+              <span class="tool-num-badge">05 · WATER (CPHEEO)</span>
+              <h3 class="panel-title">Daily Water &amp; Geyser Estimator</h3>
+            </div>
+            <div class="tool-form-row">
+              <div class="form-group">
+                <label class="form-label" for="toolWaterShowerMins">Shower (min/day)</label>
+                <input type="number" class="form-input" id="toolWaterShowerMins" min="0" step="1">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="toolWaterMembers">People</label>
+                <input type="number" class="form-input" id="toolWaterMembers" min="1" max="20" step="1">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="toolWaterTapMins">Tap use (min/day)</label>
+                <input type="number" class="form-input" id="toolWaterTapMins" min="0" step="1">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="toolWaterLaundry">Laundry loads/wk</label>
+                <input type="number" class="form-input" id="toolWaterLaundry" min="0" step="1">
+              </div>
+            </div>
+            <label class="ml-check-pill" style="align-self: flex-start;">
+              <input type="checkbox" id="toolWaterHotToggle" checked> Electric geyser heating
+            </label>
+            <div class="tool-result-box">
+              <div><span class="tool-res-lbl">Daily Water</span><strong class="tool-res-val tabular-num" id="outWaterDailyL">0 L/day</strong></div>
+              <div><span class="tool-res-lbl">Monthly Water</span><strong class="tool-res-val tabular-num" id="outWaterMonthlyL">0 L/mo</strong></div>
+            </div>
+            <div class="tool-res-note" id="outWaterCo2Mo"></div>
+          </div>
+
+          <!-- Tool 6: Recycling Impact Estimator -->
+          <div class="panel-card tool-card">
+            <div class="tool-card-head">
+              <span class="tool-num-badge">06 · RECYCLING (EPA WARM)</span>
+              <h3 class="panel-title">Recycling Impact Estimator</h3>
+            </div>
+            <div class="tool-form-row">
+              <div class="form-group">
+                <label class="form-label" for="toolRecycleMaterial">Material stream</label>
+                <select class="form-input" id="toolRecycleMaterial"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="toolRecycleKg">Weekly kg recycled</label>
+                <input type="number" class="form-input" id="toolRecycleKg" min="0" step="0.5">
+              </div>
+            </div>
+            <div class="tool-result-box">
+              <div><span class="tool-res-lbl">Monthly Diverted</span><strong class="tool-res-val tabular-num" id="outRecycleDiverted">0 kg/mo</strong></div>
+              <div><span class="tool-res-lbl">Lifecycle Avoided</span><strong class="tool-res-val tabular-num" id="outRecycleAvoided">0 kg</strong></div>
+            </div>
+            <div class="tool-res-note" id="outRecycleSource"></div>
+          </div>
+
+          <!-- Tool 7: Greener Travel Planner (Shared Occupancy) -->
+          <div class="panel-card tool-card">
+            <div class="tool-card-head">
+              <span class="tool-num-badge">07 · TRAVEL PLANNER</span>
+              <h3 class="panel-title">Per-Person Mode Comparison</h3>
+            </div>
+            <div class="tool-form-row">
+              <div class="form-group">
+                <label class="form-label" for="toolTravelKm">Trip distance (km)</label>
+                <input type="number" class="form-input" id="toolTravelKm" min="1" step="1">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="toolTravelPeople">Shared passengers (1–6)</label>
+                <input type="number" class="form-input" id="toolTravelPeople" min="1" max="6" step="1">
+              </div>
+            </div>
+            <div class="compare-bars-list" id="outTravelComparisonGrid"></div>
+          </div>
+
+          <!-- Tool 8: Meal Impact Explorer -->
+          <div class="panel-card tool-card">
+            <div class="tool-card-head">
+              <span class="tool-num-badge">08 · DIET EXPLORER</span>
+              <h3 class="panel-title">Daily Diet Footprint Comparison</h3>
+            </div>
+            <p class="panel-subtitle" style="margin-bottom: 0.75rem;">Values pulled directly from EcoTrack's food factor registry.</p>
+            <div class="compare-bars-list" id="outMealExplorerGrid"></div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- PANE 2: Barcode LCA Lookup & Waste Sorting -->
+      <div class="eco-subpane" id="ecoToolsBarcodePane">
+        <div class="ecotools-grid">
+
+          <div class="panel-card tool-card">
+            <div class="tool-card-head">
+              <span class="tool-num-badge">09 · BARCODE LCA</span>
+              <h3 class="panel-title">Product Eco-Score &amp; Carbon Lookup</h3>
+            </div>
+            <p class="panel-subtitle">Queries Open Food Facts API v2 (Agribalyse LCA). Scan with camera or enter EAN/UPC.</p>
+
+            <div class="barcode-cam-controls">
+              <button type="button" class="btn-secondary" id="btnStartBarcodeCam">Start Camera Scan</button>
+              <button type="button" class="btn-secondary hidden" id="btnStopBarcodeCam">Stop Camera</button>
+              <span class="tool-res-note" id="barcodeCamStatus"></span>
+            </div>
+
+            <div class="barcode-cam-wrap hidden" id="barcodeCameraWrap">
+              <video id="barcodeVideoPreview" playsinline muted></video>
+            </div>
+
+            <form class="barcode-form" id="barcodeLookupForm">
+              <input type="text" class="form-input" id="inputBarcodeCode" placeholder="Enter 8–14 digit barcode (e.g. 3017620422003)" pattern="\d{8,14}" required>
+              <button type="submit" class="btn-primary">Lookup Product</button>
+            </form>
+
+            <div class="barcode-samples-row">
+              <span class="tool-res-lbl">Try sample:</span>
+              <div class="history-filter-pills" id="barcodeSamplePills" style="margin: 0;"></div>
+            </div>
+
+            <div id="barcodeResultCard"></div>
+          </div>
+
+          <div class="panel-card tool-card">
+            <div class="tool-card-head">
+              <span class="tool-num-badge">10 · WASTE PHOTO CHECK</span>
+              <h3 class="panel-title">Local Photo Preview &amp; Material Rules</h3>
+            </div>
+            <p class="panel-subtitle">Preview an item photo locally in your browser (never uploaded to any server) and match its stream below.</p>
+            <label class="waste-photo-dropzone" for="inputWastePhoto">
+              <input type="file" id="inputWastePhoto" accept="image/*" class="hidden">
+              <span id="wastePhotoPlaceholder">Click to preview an item photo locally</span>
+              <img id="wastePhotoPreview" class="waste-photo-img hidden" alt="Selected waste item preview">
+            </label>
+          </div>
+
+        </div>
+
+        <section class="panel-card" style="margin-top: 1.25rem;" aria-label="Waste Sorting Guide">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <span class="status-dot purple"></span>
+              <div>
+                <h3 class="panel-title">Waste Sorting Guide</h3>
+                <p class="panel-subtitle">Segregation rules &amp; EPA WARM avoided-emission notes</p>
+              </div>
+            </div>
+          </div>
+          <div class="guides-grid" id="wasteSortingGuideGrid"></div>
+        </section>
+      </div>
+
+      <!-- PANE 3: Sustainable Swaps & Factor Transparency -->
+      <div class="eco-subpane" id="ecoToolsTransparencyPane">
+
+        <section class="panel-card" aria-label="Sustainable Swap Finder">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <span class="status-dot green"></span>
+              <div>
+                <h3 class="panel-title">Sustainable Swap Finder</h3>
+                <p class="panel-subtitle">High-impact everyday swaps with estimated annual waste &amp; cost savings</p>
+              </div>
+            </div>
+          </div>
+          <div class="swaps-grid" id="sustainableSwapsGrid"></div>
+        </section>
+
+        <section class="panel-card" style="margin-top: 1.25rem;" aria-label="How We Estimate">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <span class="status-dot blue"></span>
+              <div>
+                <h3 class="panel-title">How We Estimate — Live Emission Factor Registry</h3>
+                <p class="panel-subtitle">Formula: Activity Volume × Emission Factor = kg CO₂e. Verified citations (DEFRA, CEA, IPCC) are explicitly distinguished from project estimates.</p>
+              </div>
+            </div>
+          </div>
+          <div class="history-table-wrap">
+            <table class="history-table">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Activity / Source</th>
+                  <th>Factor &amp; Unit</th>
+                  <th>Verification</th>
+                  <th>Methodology Note</th>
+                </tr>
+              </thead>
+              <tbody id="factorTransparencyBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+      </div>
+
+    </div>
+
+    <!-- ====================================================================
          TAB 3: FORECAST & SIMULATOR
          ==================================================================== -->
     <div class="tab-view" id="tabAiSimulator">
@@ -911,6 +1309,11 @@
           <div class="history-stat-sub">Total CO₂e across recent window</div>
         </div>
         <div class="history-stat-card">
+          <div class="history-stat-label">30-Day Footprint</div>
+          <div class="history-stat-val tabular-num" id="hist30DayCo2">0.0 kg</div>
+          <div class="history-stat-sub">Rolling 30-day SQLite rollup</div>
+        </div>
+        <div class="history-stat-card">
           <div class="history-stat-label">Top Emission Driver</div>
           <div class="history-stat-val" id="histTopCategory">Transport</div>
           <div class="history-stat-sub" id="histTopCategorySub">Highest share in recent logs</div>
@@ -1000,18 +1403,26 @@
           <div class="history-toolbar">
             <input type="search" class="history-search-input" id="historySearchInput" placeholder="Search activity or date..." aria-label="Search logged activities">
             <button class="btn-secondary" id="btnExportCsv" type="button">Export CSV</button>
+            <button class="btn-secondary" id="btnHistoryTxtReport" type="button">Export .TXT</button>
+            <button class="btn-secondary" id="btnHistoryPrintReport" type="button">Print / PDF</button>
           </div>
         </div>
 
-        <div class="history-filter-pills" id="historyFilterPills" role="group" aria-label="Filter activities by category">
-          <button class="history-filter-pill active" data-cat="all" type="button">All</button>
-          <button class="history-filter-pill" data-cat="transport" type="button">Transport</button>
-          <button class="history-filter-pill" data-cat="electricity" type="button">Electricity</button>
-          <button class="history-filter-pill" data-cat="food" type="button">Food</button>
-          <button class="history-filter-pill" data-cat="water" type="button">Water</button>
-          <button class="history-filter-pill" data-cat="waste" type="button">Waste</button>
-          <button class="history-filter-pill" data-cat="shopping" type="button">Shopping</button>
-          <button class="history-filter-pill" data-cat="gas" type="button">Gas</button>
+        <div class="history-filters-row">
+          <div class="history-filter-pills" id="historyFilterPills" role="group" aria-label="Filter activities by category">
+            <button class="history-filter-pill active" data-cat="all" type="button">All</button>
+            <button class="history-filter-pill" data-cat="transport" type="button">Transport</button>
+            <button class="history-filter-pill" data-cat="electricity" type="button">Electricity</button>
+            <button class="history-filter-pill" data-cat="food" type="button">Food</button>
+            <button class="history-filter-pill" data-cat="water" type="button">Water</button>
+            <button class="history-filter-pill" data-cat="waste" type="button">Waste</button>
+            <button class="history-filter-pill" data-cat="shopping" type="button">Shopping</button>
+            <button class="history-filter-pill" data-cat="gas" type="button">Gas</button>
+          </div>
+          <div class="chart-range-toggles" id="historyViewModeToggle" role="group" aria-label="Audit log view mode">
+            <button class="btn-range-toggle active" data-history-view="grouped" type="button">4-Stage Check-ins</button>
+            <button class="btn-range-toggle" data-history-view="flat" type="button">All Rows</button>
+          </div>
         </div>
 
         <div class="history-table-wrap">
@@ -1200,14 +1611,17 @@ POST   /api/recommendations   -> Delivers ranked reduction interventions
     </div>
   </div>
 
+  <!-- Printable PDF Report Surface (Visible only in @media print) -->
+  <div id="printableReportContainer" class="printable-report-only" aria-hidden="true"></div>
+
   <!-- Toast Notification Container -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
   <!-- JavaScript Engines & Application Modules -->
   <script src="js/carbon-calc.js"></script>
   <script src="js/mock-data.js"></script>
-  <script src="js/ai-engine.js?v=apple7"></script>
-  <script src="js/charts.js?v=apple7"></script>
-  <script type="module" src="js/app.js?v=apple7"></script>
+  <script src="js/ai-engine.js?v=apple8"></script>
+  <script src="js/charts.js?v=apple8"></script>
+  <script type="module" src="js/app.js?v=apple10"></script>
 </body>
 </html>

@@ -1,0 +1,233 @@
+{
+  "metadata": {
+    "version": "1.0.0",
+    "region": "India (with international GHG benchmarks)",
+    "currency": "INR",
+    "currencySymbol": "₹",
+    "note": "All calculator parameters, factors, and missions are externalized from authoritative sources."
+  },
+  "gamification": {
+    "xpPerLevel": 250,
+    "xpPerVirtualTree": 100,
+    "virtualGroveDisclaimer": "Virtual trees track your personal EcoTrack XP milestones (1 tree per 100 pts). They do not represent physical tree planting or verified carbon offsets.",
+    "levels": [
+      { "level": 1, "minXp": 0, "title": "Seedling Explorer" },
+      { "level": 2, "minXp": 250, "title": "Earth Ally" },
+      { "level": 3, "minXp": 500, "title": "Green Navigator" },
+      { "level": 4, "minXp": 750, "title": "Climate Steward" },
+      { "level": 5, "minXp": 1000, "title": "Forest Guardian" },
+      { "level": 6, "minXp": 1500, "title": "Net-Zero Pioneer" }
+    ]
+  },
+  "dailyMissions": [
+    {
+      "id": "mission_active_commute",
+      "title": "Move Under Your Own Power",
+      "description": "Walk, cycle, or take metro/bus instead of a private petrol vehicle for one trip today.",
+      "category": "transport",
+      "xp": 30,
+      "estimatedCo2eSavedKg": 1.6,
+      "sourceNote": "Based on replacing an ~8 km solo petrol car trip (0.192 kg/km DEFRA) with walking/cycling (0.0) or metro (0.035)."
+    },
+    {
+      "id": "mission_power_down",
+      "title": "Standby & AC Power Down",
+      "description": "Switch off unused appliances and cut 1.5 Ton AC runtime by at least 1 hour today.",
+      "category": "electricity",
+      "xp": 20,
+      "estimatedCo2eSavedKg": 1.09,
+      "sourceNote": "Based on 1.5 kWh AC/standby load at CEA v20.0 grid intensity (0.727 kg CO2e/kWh)."
+    },
+    {
+      "id": "mission_plant_plate",
+      "title": "Choose a Plant-Rich Plate",
+      "description": "Make at least one main meal today vegetarian or plant-based instead of red/mixed meat.",
+      "category": "food",
+      "xp": 25,
+      "estimatedCo2eSavedKg": 1.8,
+      "sourceNote": "Estimated difference between a meat-based meal and a plant-based/vegetarian meal."
+    },
+    {
+      "id": "mission_zero_waste",
+      "title": "Segregate & Skip Single-Use",
+      "description": "Carry a reusable bottle/bag and separate dry recyclables or kitchen compostables today.",
+      "category": "waste",
+      "xp": 20,
+      "estimatedCo2eSavedKg": 0.65,
+      "sourceNote": "Avoided mixed landfill methane & packaging waste (EPA WARM / project waste estimate)."
+    }
+  ],
+  "calculators": {
+    "electricity": {
+      "gridFactorKgPerKwh": 0.727,
+      "gridFactorSource": "Central Electricity Authority (CEA) India CO2 Baseline Database v20.0 (Dec 2024, incl. RES)",
+      "defaultDailyKwh": 5.5,
+      "defaultTariffInrPerKwh": 7.5,
+      "daysPerMonth": 30
+    },
+    "solar": {
+      "specificYieldKwhPerKwpYear": 1450,
+      "yieldSource": "MNRE India Rooftop Solar moderate-region average (~1,450 kWh/kWp/year; ~3.97 kWh/kWp/day)",
+      "panelLifecycleKgPerKwh": 0.041,
+      "gridFactorKgPerKwh": 0.727,
+      "systemLifetimeYears": 25,
+      "defaultSystemKw": 3.0,
+      "defaultMonthlyUseKwh": 350,
+      "defaultTariffInrPerKwh": 8.0,
+      "benchmarkCostTier1PerKwInr": 50000,
+      "benchmarkCostTier1MaxKw": 2.0,
+      "benchmarkCostTier2PerKwInr": 45000,
+      "cfaSubsidy": {
+        "kw1": 30000,
+        "kw2": 60000,
+        "kw3PlusCap": 78000,
+        "schemeName": "PM Surya Ghar: Muft Bijli Yojana (MNRE CFA)"
+      }
+    },
+    "rainwater": {
+      "roofTypes": [
+        { "id": "concrete", "label": "Reinforced Concrete (RCC) Roof", "runoffCoeff": 0.80 },
+        { "id": "metal_gi", "label": "Metal / GI Sheet Roof", "runoffCoeff": 0.85 },
+        { "id": "tiled", "label": "Clay / Concrete Tiled Roof", "runoffCoeff": 0.75 }
+      ],
+      "firstFlushEfficiency": 0.90,
+      "cpheeoUrbanLpcd": 135,
+      "defaultRoofAreaSqm": 100,
+      "defaultAnnualRainfallMm": 800,
+      "defaultHouseholdMembers": 4,
+      "source": "CGWB Rainwater Harvesting Manual & CPHEEO Urban Water Norm (135 LPCD)"
+    },
+    "water": {
+      "showerFlowLitersPerMin": 9.0,
+      "tapFlowLitersPerMin": 6.0,
+      "laundryLitersPerLoad": 60.0,
+      "otherDailyLitersPerPerson": 35.0,
+      "pumpingCo2eKgPerLiter": 0.0003,
+      "hotShowerEnergyKwhPer10Min": 1.2,
+      "gridFactorKgPerKwh": 0.727,
+      "defaultShowerMins": 8,
+      "defaultHouseholdMembers": 3,
+      "defaultTapMins": 6,
+      "defaultLaundryLoadsPerWeek": 4,
+      "source": "CPHEEO / EPA WaterSense flow rates & CEA v20.0 electric water heating factor"
+    },
+    "recycling": {
+      "materials": [
+        { "id": "paper_cardboard", "label": "Paper & Cardboard", "avoidedKgCo2ePerKg": 1.0, "source": "EPA WARM lifecycle range (~0.8–1.5 kg/kg)" },
+        { "id": "plastics_pet_hdpe", "label": "Plastics (PET / HDPE)", "avoidedKgCo2ePerKg": 2.0, "source": "EPA WARM lifecycle range (~1.5–3.0 kg/kg)" },
+        { "id": "glass", "label": "Glass Bottles & Jars", "avoidedKgCo2ePerKg": 0.35, "source": "EPA WARM lifecycle range (~0.3–0.5 kg/kg)" },
+        { "id": "aluminum_metal", "label": "Aluminum & Metal Cans", "avoidedKgCo2ePerKg": 9.5, "source": "EPA WARM lifecycle range (~9.0–11.5 kg/kg)" },
+        { "id": "mixed_dry", "label": "Mixed Dry Recyclables", "avoidedKgCo2ePerKg": 1.1, "source": "Blended EPA WARM household dry-stream estimate" }
+      ],
+      "defraOperationalProcessingKgPerKg": 0.005,
+      "weeksPerMonth": 4.33,
+      "defaultWeeklyKg": 3.0
+    },
+    "commuteCost": {
+      "petrolKgCo2ePerLiter": 2.31,
+      "dieselKgCo2ePerLiter": 2.68,
+      "defaultOneWayKm": 12,
+      "defaultMileageKmPerLiter": 16,
+      "defaultFuelPriceInrPerLiter": 104,
+      "defaultTransitFareInrPerTrip": 30,
+      "defaultWorkDaysPerMonth": 22,
+      "source": "DEFRA liquid fuel conversion factors & EcoTrack transit factors"
+    },
+    "travelPlanner": {
+      "defaultDistanceKm": 25,
+      "defaultPassengers": 1,
+      "maxPassengers": 6
+    }
+  },
+  "wasteSortingGuide": [
+    {
+      "id": "plastic_bottles",
+      "item": "Plastic Bottles & Rigid Containers (PET / HDPE)",
+      "stream": "Dry Recyclables (Blue Bin)",
+      "action": "Empty, rinse lightly, crush to save volume, and keep caps on.",
+      "avoidNote": "Recycled PET/HDPE avoids ~1.5–3.0 kg CO2e/kg compared to virgin resin (EPA WARM)."
+    },
+    {
+      "id": "paper_cardboard",
+      "item": "Paper, Newspapers & Clean Cardboard",
+      "stream": "Dry Recyclables (Blue Bin)",
+      "action": "Flatten boxes and keep dry; exclude oil-soaked pizza boxes (compost clean torn pieces instead).",
+      "avoidNote": "Recycling paper saves ~0.8–1.5 kg CO2e/kg and avoids landfill methane."
+    },
+    {
+      "id": "food_scraps",
+      "item": "Kitchen Food Scraps & Garden Waste",
+      "stream": "Wet / Organic Compost (Green Bin)",
+      "action": "Segregate from plastics and compost aerobically at home or via municipal wet-waste pickup.",
+      "avoidNote": "Diverting organics from anaerobic landfills eliminates ~1.17 kg CH4-eq/kg net impact."
+    },
+    {
+      "id": "glass_metal",
+      "item": "Glass Jars, Steel & Aluminum Cans",
+      "stream": "Dry Recyclables (Metal / Glass)",
+      "action": "Rinse food residue and wrap broken glass safely in labeled paper before disposal.",
+      "avoidNote": "Aluminum recycling saves up to ~9.5 kg CO2e/kg vs primary smelting (EPA WARM)."
+    },
+    {
+      "id": "ewaste_batteries",
+      "item": "Batteries, Chargers, Bulbs & E-Waste",
+      "stream": "Authorized E-Waste Drop-Off (Never Regular Bin)",
+      "action": "Tape battery terminals and drop at certified e-waste collection centers or electronics retailers.",
+      "avoidNote": "Prevents heavy-metal leaching and enables recovery of copper, lithium, and rare metals."
+    },
+    {
+      "id": "multilayer_mixed",
+      "item": "Multi-Layer Wrappers, Tetra Pak & Uncertain Items",
+      "stream": "Dry Clean MLP / Municipal Reject",
+      "action": "Clean and dry multi-layer packaging (MLP) for local plastic recovery drives; keep out of wet waste.",
+      "avoidNote": "Keeping dry MLP separate prevents contamination of high-value paper and compost streams."
+    }
+  ],
+  "sustainableSwaps": [
+    {
+      "id": "swap_bottle",
+      "item": "Single-Use Water Bottles",
+      "swap": "Insulated Steel or Glass Bottle",
+      "impact": "Eliminates ~150–300 PET bottles/year (~12–24 kg CO2e & plastic waste).",
+      "costNote": "Pays back in under 2 weeks if buying ₹20 bottled water daily."
+    },
+    {
+      "id": "swap_bag",
+      "item": "Plastic Carry Bags",
+      "swap": "Foldable Cotton or Canvas Tote",
+      "impact": "Replaces 200+ single-use bags/year and avoids microplastic litter.",
+      "costNote": "Zero ongoing cost; keeps 1–2 totes in backpack/scooter boot."
+    },
+    {
+      "id": "swap_takeaway",
+      "item": "Disposable Takeout Containers",
+      "swap": "Steel Tiffin / Reusable Lunchbox + Home Prep",
+      "impact": "Cuts ~0.5–1.5 kg CO2e per meal from packaging & delivery logistics.",
+      "costNote": "Saves delivery fees & packaging charges immediately."
+    },
+    {
+      "id": "swap_apparel",
+      "item": "Frequent Fast-Fashion Purchases",
+      "swap": "Repair, Re-wear, or Pre-Loved Clothing",
+      "impact": "Each skipped fast-fashion garment avoids ~9.5 kg CO2e embodied emissions.",
+      "costNote": "Saves ₹800–₹2,500 per skipped impulse garment."
+    },
+    {
+      "id": "swap_lighting",
+      "item": "Halogen / CFL Bulbs & Idle Standby",
+      "swap": "BEE 5-Star LEDs + Smart Power Strips",
+      "impact": "Cuts lighting & phantom standby load by 40–75%.",
+      "costNote": "Immediate monthly electricity bill reduction."
+    }
+  ],
+  "barcode": {
+    "apiBaseUrl": "https://world.openfoodfacts.org/api/v2/product",
+    "userAgent": "EcoTrack-AI/1.0 (https://github.com/patricxGavkare/EcoTrack-AI)",
+    "sampleBarcodes": [
+      { "code": "3017620422003", "label": "Nutella Hazelnut Spread" },
+      { "code": "5449000000996", "label": "Coca-Cola Classic" },
+      { "code": "8901058851755", "label": "Maggi Noodles (India)" },
+      { "code": "3274080005003", "label": "Cristaline Spring Water" }
+    ]
+  }
+}

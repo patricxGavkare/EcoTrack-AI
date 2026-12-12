@@ -1834,11 +1834,19 @@ h1, h2, h3, h4, h5, h6 {
 
 .history-search-input::placeholder { color: var(--text-muted); }
 
+.history-filters-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.1rem;
+}
+
 .history-filter-pills {
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem;
-  margin-bottom: 1.1rem;
 }
 
 .history-filter-pill {
@@ -1918,6 +1926,142 @@ h1, h2, h3, h4, h5, h6 {
   padding: 2.25rem 1rem !important;
   color: var(--text-muted) !important;
   font-size: 0.92rem;
+}
+
+.checkin-summary-row {
+  cursor: pointer;
+}
+
+.btn-expand-checkin {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-primary);
+  border-radius: var(--radius-full);
+  padding: 0.32rem 0.78rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  font-family: var(--font-body);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+
+.btn-expand-checkin:hover {
+  background: var(--bg-raised-hover);
+  border-color: var(--accent);
+}
+
+.btn-expand-checkin.expanded {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.checkin-expanded-row td {
+  padding: 0.75rem 1rem 1.15rem !important;
+  background: var(--bg-raised) !important;
+}
+
+.checkin-stages-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (max-width: 1080px) {
+  .checkin-stages-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .checkin-stages-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.checkin-stage-card {
+  background: var(--bg-card-solid);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  padding: 0.78rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.checkin-stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding-bottom: 0.42rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.checkin-stage-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.checkin-stage-co2 {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.checkin-stage-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+
+.checkin-stage-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.checkin-stage-item-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.checkin-stage-item-name {
+  color: var(--text-primary);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.checkin-stage-item-meta {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.checkin-stage-item-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.checkin-stage-empty {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-style: italic;
 }
 
 /* ==========================================================================
@@ -2553,11 +2697,744 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 /* ==========================================================================
+   Daily Eco Missions & Virtual Grove (Apple Bento Style)
+   ========================================================================== */
+.missions-grove-grid {
+  display: grid;
+  grid-template-columns: 1.55fr 0.85fr;
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+  align-items: start;
+}
+
+.level-progress-wrap {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  padding: 0.9rem 1.05rem;
+  margin-bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.level-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.level-title-badge {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.level-progress-sub {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.missions-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.85rem;
+}
+
+.mission-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  transition: transform var(--transition-fast), border-color var(--transition-fast);
+}
+
+.mission-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-hover);
+}
+
+.mission-card.completed {
+  background: rgba(36, 138, 61, 0.08);
+  border-color: rgba(36, 138, 61, 0.25);
+}
+
+[data-theme="dark"] .mission-card.completed {
+  background: rgba(48, 209, 88, 0.12);
+  border-color: rgba(48, 209, 88, 0.28);
+}
+
+.mission-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.mission-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  color: var(--text-secondary);
+}
+
+.mission-xp-pill {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--accent-green);
+  background: rgba(36, 138, 61, 0.14);
+  padding: 0.16rem 0.55rem;
+  border-radius: var(--radius-full);
+}
+
+.mission-title {
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.mission-desc {
+  font-size: 0.81rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  flex: 1;
+}
+
+.mission-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-bottom: 0.2rem;
+}
+
+.mission-complete-btn {
+  width: 100%;
+  justify-content: center;
+  padding: 0.52rem 0.9rem;
+  font-size: 0.82rem;
+}
+
+.grove-count-pill {
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--accent-green);
+  background: rgba(36, 138, 61, 0.12);
+  padding: 0.28rem 0.72rem;
+  border-radius: var(--radius-full);
+}
+
+.grove-visual-box {
+  min-height: 86px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  padding: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.grove-tree-chip {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(36, 138, 61, 0.14);
+  color: var(--accent-green);
+}
+
+.grove-overflow-badge {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--accent-green);
+  padding: 0.25rem 0.6rem;
+  background: var(--bg-card);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-hairline);
+}
+
+.grove-empty-hint {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.grove-next-text {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 0.45rem;
+}
+
+.grove-disclaimer-text {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+/* ==========================================================================
+   Eco Tools Tab, Barcode LCA, Waste Guide & Swaps
+   ========================================================================== */
+.ecotools-hero-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.ecotools-hero-actions {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.eco-subtab-bar {
+  display: inline-flex;
+  gap: 0.35rem;
+  padding: 0.28rem;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.eco-subtab-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  font-weight: 500;
+  padding: 0.45rem 1rem;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.eco-subtab-btn.active {
+  background: var(--nav-active-bg);
+  color: var(--nav-active-text);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+.eco-subpane { display: none; }
+.eco-subpane.active { display: block; }
+
+.ecotools-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.25rem;
+}
+
+.tool-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.tool-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.tool-num-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--accent-blue);
+  text-transform: uppercase;
+}
+
+.tool-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+}
+
+.tool-result-box {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0.75rem;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  padding: 0.85rem 1rem;
+}
+
+.tool-res-lbl {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-bottom: 0.15rem;
+}
+
+.tool-res-val {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.tool-res-highlight {
+  background: rgba(36, 138, 61, 0.10);
+  border: 1px solid rgba(36, 138, 61, 0.24);
+  color: var(--accent-green);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.85rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.tool-res-note {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.compare-bars-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.compare-bar-row {
+  display: grid;
+  grid-template-columns: 155px 1fr 78px;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.8rem;
+}
+
+.compare-bar-label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compare-shared-tag {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 0.08rem 0.35rem;
+  border-radius: var(--radius-full);
+  background: rgba(0, 113, 227, 0.12);
+  color: var(--accent-blue);
+}
+
+.compare-bar-track {
+  height: 8px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-hairline);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.compare-bar-fill {
+  height: 100%;
+  background: var(--accent-blue);
+  border-radius: 99px;
+}
+
+.compare-bar-fill.zero {
+  background: var(--accent-green);
+}
+
+.compare-bar-val {
+  text-align: right;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* Barcode Lookup & Waste Photo */
+.barcode-cam-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.barcode-cam-wrap {
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--border-hairline);
+  background: #000;
+  max-height: 220px;
+}
+
+.barcode-cam-wrap video {
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  display: block;
+}
+
+.barcode-form {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.barcode-form .form-input { flex: 1; }
+
+.barcode-samples-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.barcode-product-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.barcode-product-head {
+  display: flex;
+  gap: 0.85rem;
+  align-items: center;
+}
+
+.barcode-thumb {
+  width: 58px;
+  height: 58px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  background: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  flex-shrink: 0;
+}
+
+.barcode-product-brand {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.barcode-product-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0.15rem 0 0.35rem;
+}
+
+.barcode-badges-row {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.ecoscore-badge,
+.nutri-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.18rem 0.55rem;
+  border-radius: var(--radius-full);
+  background: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+}
+
+.ecoscore-badge.grade-a,
+.ecoscore-badge.grade-b {
+  background: rgba(36, 138, 61, 0.14);
+  color: var(--accent-green);
+}
+
+.ecoscore-badge.grade-c {
+  background: rgba(255, 159, 10, 0.16);
+  color: var(--accent-amber);
+}
+
+.ecoscore-badge.grade-d,
+.ecoscore-badge.grade-e,
+.ecoscore-badge.grade-f {
+  background: rgba(215, 0, 21, 0.14);
+  color: var(--accent-danger);
+}
+
+.barcode-lca-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  padding: 0.7rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.barcode-lca-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.84rem;
+  color: var(--text-primary);
+}
+
+.barcode-stages-wrap,
+.barcode-pack-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+  align-items: center;
+}
+
+.barcode-stage-chip,
+.barcode-pack-pill {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  background: var(--bg-raised);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-full);
+  padding: 0.15rem 0.5rem;
+}
+
+.barcode-pack-lbl {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.barcode-actions-row {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.barcode-loading,
+.barcode-error {
+  font-size: 0.84rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  color: var(--text-secondary);
+}
+
+.barcode-error {
+  color: var(--accent-danger);
+  border: 1px solid rgba(215, 0, 21, 0.2);
+}
+
+.waste-photo-dropzone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 170px;
+  border: 1.5px dashed var(--border-dashed);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  cursor: pointer;
+  overflow: hidden;
+  padding: 0.75rem;
+  text-align: center;
+}
+
+.waste-photo-img {
+  max-height: 200px;
+  max-width: 100%;
+  border-radius: var(--radius-sm);
+  object-fit: contain;
+}
+
+.guides-grid,
+.swaps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.95rem;
+}
+
+.guide-card,
+.swap-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.guide-stream-pill {
+  align-self: flex-start;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--accent-blue);
+  background: rgba(0, 113, 227, 0.12);
+  padding: 0.16rem 0.55rem;
+  border-radius: var(--radius-full);
+}
+
+.guide-card-title,
+.swap-to {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.guide-card-action,
+.swap-impact {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.guide-card-note,
+.swap-cost-note {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: auto;
+}
+
+.swap-from {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.swap-from span {
+  text-decoration: line-through;
+}
+
+/* History 5-card strip & table cell alignment */
+.history-summary-grid {
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+}
+
+.nowrap-cell,
+.history-table td:first-child {
+  white-space: nowrap;
+}
+
+/* Print / Save PDF Report */
+.printable-report-only {
+  display: none;
+}
+
+@media print {
+  .site-header,
+  .app-container,
+  .viva-modal-overlay,
+  .login-modal-overlay,
+  .toast-container {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #1d1d1f !important;
+  }
+
+  .printable-report-only {
+    display: block !important;
+    padding: 24px;
+    font-family: var(--font-body);
+  }
+
+  .print-report-sheet {
+    max-width: 780px;
+    margin: 0 auto;
+    color: #1d1d1f;
+  }
+
+  .print-report-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 2px solid #1d1d1f;
+    padding-bottom: 12px;
+    margin-bottom: 18px;
+  }
+
+  .print-report-header h1 {
+    font-size: 20px;
+    margin-bottom: 4px;
+  }
+
+  .print-report-badge {
+    border: 1px solid #248a3d;
+    color: #248a3d;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .print-report-kpis {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .print-report-kpis > div {
+    border: 1px solid #d2d2d7;
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+
+  .print-report-kpis span {
+    display: block;
+    font-size: 11px;
+    color: #6e6e73;
+  }
+
+  .print-report-kpis strong {
+    font-size: 15px;
+  }
+
+  .print-report-section h3 {
+    font-size: 14px;
+    margin-bottom: 8px;
+  }
+
+  .print-report-section ul {
+    padding-left: 18px;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .print-report-foot {
+    margin-top: 24px;
+    padding-top: 10px;
+    border-top: 1px solid #d2d2d7;
+    font-size: 11px;
+    color: #6e6e73;
+  }
+}
+
+/* ==========================================================================
    Responsive Adjustments
    ========================================================================== */
 @media (max-width: 1120px) {
   .header-container { flex-wrap: wrap; gap: 0.75rem; }
   .apple-nav-segmented { order: 3; width: 100%; justify-content: center; overflow-x: auto; }
+  .guides-grid,
+  .swaps-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (max-width: 1024px) {
@@ -2568,12 +3445,20 @@ h1, h2, h3, h4, h5, h6 {
   .ai-recommendations-grid,
   .gamification-grid,
   .logger-two-col,
-  .ml-estimator-grid { grid-template-columns: 1fr; }
+  .ml-estimator-grid,
+  .missions-grove-grid,
+  .ecotools-grid { grid-template-columns: 1fr; }
   .ds-bench-stats-row { grid-template-columns: repeat(2, 1fr); }
   .project-banner { flex-direction: column; align-items: flex-start; }
 }
 
 @media (max-width: 640px) {
+  .missions-cards-grid,
+  .tool-form-row,
+  .guides-grid,
+  .swaps-grid { grid-template-columns: 1fr; }
+  .compare-bar-row { grid-template-columns: 115px 1fr 66px; }
+  .barcode-form { flex-direction: column; }
   .site-header { padding: 0.65rem 1rem; }
   .app-container { padding: 1.1rem 1rem 2.5rem; }
   .header-actions .api-status-badge { display: none; }

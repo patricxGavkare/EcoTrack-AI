@@ -28,12 +28,12 @@ const CarbonCalc = {
 
     // 2. Electricity (kg CO2e per kWh)
     electricity: {
-      grid_standard: { label: 'Grid Electricity', factor: 0.710, unit: 'kWh', note: 'Average national grid carbon intensity (CEA / IPCC)' },
+      grid_standard: { label: 'Grid Electricity', factor: 0.727, unit: 'kWh', note: 'All-India weighted average grid carbon intensity (CEA v20.0 / IPCC)' },
       solar_rooftop: { label: 'Solar Rooftop Power', factor: 0.041, unit: 'kWh', note: 'Lifecycle footprint of PV panels' },
       // Appliance estimation multipliers (hours to kWh equivalent)
-      ac_hour: { label: 'Air Conditioner (1.5 Ton)', factor: 1.50 * 0.710, unit: 'hours', note: '~1.5 kWh/hour at grid factor' },
-      pc_hour: { label: 'Desktop / Gaming PC', factor: 0.25 * 0.710, unit: 'hours', note: '~250W consumption per hour' },
-      tv_hour: { label: 'Smart LED TV', factor: 0.10 * 0.710, unit: 'hours', note: '~100W consumption per hour' }
+      ac_hour: { label: 'Air Conditioner (1.5 Ton)', factor: 1.50 * 0.727, unit: 'hours', note: '~1.5 kWh/hour at CEA v20.0 grid factor' },
+      pc_hour: { label: 'Desktop / Gaming PC', factor: 0.25 * 0.727, unit: 'hours', note: '~250W consumption per hour' },
+      tv_hour: { label: 'Smart LED TV', factor: 0.10 * 0.727, unit: 'hours', note: '~100W consumption per hour' }
     },
 
     // 3. Food Consumption (kg CO2e per meal or diet portion)
@@ -80,7 +80,7 @@ const CarbonCalc = {
       lpg_kg: { label: 'LPG (Liquefied Petroleum Gas)', factor: 2.98, unit: 'kg', note: '2.98 kg CO2e per 1 kg LPG burned' },
       lpg_hour_cooking: { label: 'LPG Stove Cooking (1 hour)', factor: 0.65, unit: 'hours', note: 'Standard medium burner at ~220g/hr' },
       png_m3: { label: 'Piped Natural Gas (PNG)', factor: 2.05, unit: 'm³', note: 'Methane combustion' },
-      electric_induction: { label: 'Induction Cooktop (1 hour)', factor: 0.85, unit: 'hours', note: '~1.2 kWh at grid emission factor' }
+      electric_induction: { label: 'Induction Cooktop (1 hour)', factor: 0.8724, unit: 'hours', note: '~1.2 kWh at CEA v20.0 grid emission factor' }
     }
   },
 

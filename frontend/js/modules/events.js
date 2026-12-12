@@ -21,6 +21,9 @@ import {
   refreshSummaryAndCharts
 } from './dashboard.js';
 import { setupModalEvents } from './modals.js';
+import { renderFactorTransparency } from './eco-tools.js';
+import { refreshMissions } from './missions.js';
+import { refresh30DaySummary } from './report.js';
 
 /**
  * Apple-Style Tab Switcher
@@ -29,6 +32,7 @@ export function switchTab(tabKey) {
   const tabMap = {
     'dashboard': DOM.tabDashboard,
     'logger': DOM.tabLogger,
+    'eco-tools': DOM.tabEcoTools,
     'ai-simulator': DOM.tabAiSimulator,
     'history': DOM.tabHistory,
     'leaderboard': DOM.tabLeaderboard
@@ -39,6 +43,12 @@ export function switchTab(tabKey) {
   if (tabKey === 'leaderboard') {
     renderLeaderboard();
     refreshLeaderboard();
+  } else if (tabKey === 'eco-tools') {
+    renderFactorTransparency();
+  } else if (tabKey === 'dashboard') {
+    refreshMissions();
+  } else if (tabKey === 'history') {
+    refresh30DaySummary();
   }
 
   // 1. Update Segmented Nav Buttons
@@ -151,6 +161,15 @@ export function setupEventListeners() {
     renderActivityTable();
   });
 
+  document.getElementById('historyViewModeToggle')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-history-view]');
+    if (!btn) return;
+    document.querySelectorAll('#historyViewModeToggle [data-history-view]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    AppState.historyViewMode = btn.dataset.historyView || 'grouped';
+    renderActivityTable();
+  });
+
   document.getElementById('historyChartModeToggle')?.addEventListener('click', (e) => {
     const btn = e.target.closest('.btn-range-toggle');
     if (!btn) return;
@@ -217,8 +236,21 @@ export function setupEventListeners() {
     });
   }
 
-  // 5. Activity Table Deletion Delegation
+  // 5. Activity Table Expand/Collapse & Deletion Delegation
   DOM.activityTableBody?.addEventListener('click', async (e) => {
+    const expandBtn = e.target.closest('.btn-expand-checkin');
+    const summaryRow = !e.target.closest('button') ? e.target.closest('.checkin-summary-row') : null;
+    if (expandBtn || summaryRow) {
+      const key = (expandBtn || summaryRow).dataset.checkinKey;
+      if (key) {
+        AppState.hasUserToggledCheckin = true;
+        AppState.expandedCheckins = AppState.expandedCheckins || {};
+        AppState.expandedCheckins[key] = !AppState.expandedCheckins[key];
+        renderActivityTable();
+      }
+      return;
+    }
+
     const btn = e.target.closest('.btn-delete-activity');
     if (!btn) return;
     const rawId = btn.dataset.id;

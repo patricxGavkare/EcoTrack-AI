@@ -26,6 +26,9 @@ import {
   syncPendingActivities
 } from './modules/logger-form.js';
 import { setupEventListeners } from './modules/events.js';
+import { initEcoTools, loadOfflineToolsFallback, renderFactorTransparency } from './modules/eco-tools.js';
+import { refreshMissions } from './modules/missions.js';
+import { refresh30DaySummary, setupReportListeners } from './modules/report.js';
 
 /**
  * Update connection status badge in header and dropdown
@@ -70,6 +73,7 @@ async function init() {
   setupEventListeners();
   setupQLListeners();
   initMonthlyLogger();
+  setupReportListeners();
 
   // Instant render with local data so UI never blocks
   renderUserProfile();
@@ -144,16 +148,37 @@ async function init() {
     // 5. Sync any activities logged while offline
     await syncPendingActivities();
 
-    // 6. Hydrate real SQLite 14-day summary, activities, and leaderboard
-    await refreshSummaryAndCharts();
+    // 6. Hydrate Eco Tools & Missions config from backend
+    try {
+      const toolsCfg = await API.getToolsConfig();
+      if (toolsCfg) {
+        AppState.toolsConfig = toolsCfg;
+      }
+    } catch (e) {
+      console.warn('Could not load /api/tools/config, using offline fallback:', e);
+      loadOfflineToolsFallback();
+    }
 
-    // 7. Hydrate Dataset-Trained Scikit-Learn Model info & predictions
+    initEcoTools();
+
+    // 7. Hydrate real SQLite 14-day & 30-day summary, activities, missions, and leaderboard
+    await refreshSummaryAndCharts();
+    await refresh30DaySummary();
+    await refreshMissions();
+    renderFactorTransparency();
+
+    // 8. Hydrate Dataset-Trained Scikit-Learn Model info & predictions
     await refreshMLInfo();
 
   } catch (err) {
     console.warn('Backend unavailable or network error. Using local offline engines.', err);
     updateConnectionUI(false);
     initMonthlyLogger();
+    loadOfflineToolsFallback();
+    initEcoTools();
+    await refresh30DaySummary();
+    await refreshMissions();
+    renderFactorTransparency();
   }
 }
 

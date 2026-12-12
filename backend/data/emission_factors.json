@@ -87,10 +87,10 @@
       "grid_standard": {
         "key": "grid_standard",
         "label": "Grid Electricity",
-        "factor": 0.71,
+        "factor": 0.727,
         "unit": "kWh",
-        "note": "Average national grid carbon intensity (CEA / IPCC)",
-        "source": "CEA / IPCC",
+        "note": "All-India weighted average grid carbon intensity incl. RES (CEA v20.0, Dec 2024)",
+        "source": "CEA v20.0 / IPCC",
         "verified": true
       },
       "solar_rooftop": {
@@ -105,27 +105,27 @@
       "ac_hour": {
         "key": "ac_hour",
         "label": "Air Conditioner (1.5 Ton)",
-        "factor": 1.065,
+        "factor": 1.0905,
         "unit": "hours",
-        "note": "~1.5 kWh/hour at grid factor",
+        "note": "~1.5 kWh/hour at CEA v20.0 grid factor (0.727)",
         "source": null,
         "verified": false
       },
       "pc_hour": {
         "key": "pc_hour",
         "label": "Desktop / Gaming PC",
-        "factor": 0.1775,
+        "factor": 0.1818,
         "unit": "hours",
-        "note": "~250W consumption per hour",
+        "note": "~250W consumption per hour at CEA v20.0",
         "source": null,
         "verified": false
       },
       "tv_hour": {
         "key": "tv_hour",
         "label": "Smart LED TV",
-        "factor": 0.071,
+        "factor": 0.0727,
         "unit": "hours",
-        "note": "~100W consumption per hour",
+        "note": "~100W consumption per hour at CEA v20.0",
         "source": null,
         "verified": false
       }
@@ -376,9 +376,9 @@
       "electric_induction": {
         "key": "electric_induction",
         "label": "Induction Cooktop (1 hour)",
-        "factor": 0.85,
+        "factor": 0.8724,
         "unit": "hours",
-        "note": "~1.2 kWh at grid emission factor",
+        "note": "~1.2 kWh at CEA v20.0 grid emission factor",
         "source": null,
         "verified": false
       }

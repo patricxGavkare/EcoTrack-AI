@@ -402,3 +402,98 @@ def list_users_leaderboard(db_path=None):
         return results
     finally:
         conn.close()
+
+
+def get_completed_missions_for_date(user_id=1, target_date=None, db_path=None):
+    """Returns list of mission_ids completed by user_id on target_date (YYYY-MM-DD)."""
+    day_str = target_date or datetime.now().astimezone().date().isoformat()
+    conn = get_connection(db_path)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT mission_id, xp_awarded, created_at
+            FROM mission_completions
+            WHERE user_id = ? AND completed_date = ?
+            ORDER BY id ASC
+            """,
+            (user_id, day_str),
+        )
+        rows = cursor.fetchall()
+        return [
+            {
+                "missionId": r["mission_id"],
+                "xpAwarded": int(r["xp_awarded"] or 0),
+                "createdAt": r["created_at"],
+            }
+            for r in rows
+        ]
+    finally:
+        conn.close()
+
+
+def complete_user_mission(user_id=1, mission_id="", xp_awarded=0, target_date=None, db_path=None):
+    """
+    Idempotently records a daily mission completion for (user_id, mission_id, target_date).
+    Awards xp_awarded to users.green_points only on the first completion for that date,
+    and increments streak_days if this is the user's first mission completed on that date.
+    Returns dict with {alreadyCompleted, user, completedMissions}.
+    """
+    day_str = target_date or datetime.now().astimezone().date().isoformat()
+    conn = get_connection(db_path)
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, green_points, streak_days FROM users WHERE id = ?", (user_id,))
+        user_row = cursor.fetchone()
+        if not user_row:
+            return None
+
+        cursor.execute(
+            """
+            SELECT id FROM mission_completions
+            WHERE user_id = ? AND mission_id = ? AND completed_date = ?
+            """,
+            (user_id, mission_id, day_str),
+        )
+        existing = cursor.fetchone()
+        if existing:
+            conn.commit()
+            return {
+                "alreadyCompleted": True,
+                "user": get_user(user_id=user_id, db_path=db_path),
+                "completedMissions": get_completed_missions_for_date(
+                    user_id=user_id, target_date=day_str, db_path=db_path
+                ),
+            }
+
+        cursor.execute(
+            "SELECT COUNT(*) AS cnt FROM mission_completions WHERE user_id = ? AND completed_date = ?",
+            (user_id, day_str),
+        )
+        completed_today_before = int(cursor.fetchone()["cnt"] or 0)
+
+        cursor.execute(
+            """
+            INSERT INTO mission_completions (user_id, mission_id, completed_date, xp_awarded)
+            VALUES (?, ?, ?, ?)
+            """,
+            (user_id, mission_id, day_str, int(xp_awarded)),
+        )
+
+        new_points = max(0, int(user_row["green_points"] or 0) + int(xp_awarded))
+        new_streak = int(user_row["streak_days"] or 0) + (1 if completed_today_before == 0 else 0)
+        cursor.execute(
+            "UPDATE users SET green_points = ?, streak_days = ? WHERE id = ?",
+            (new_points, new_streak, user_id),
+        )
+        conn.commit()
+
+        return {
+            "alreadyCompleted": False,
+            "user": get_user(user_id=user_id, db_path=db_path),
+            "completedMissions": get_completed_missions_for_date(
+                user_id=user_id, target_date=day_str, db_path=db_path
+            ),
+        }
+    finally:
+        conn.close()

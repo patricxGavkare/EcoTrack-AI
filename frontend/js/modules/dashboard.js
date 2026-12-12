@@ -4,9 +4,11 @@
  * Clean, unslop-compliant rendering with tabular monospace numbers and quiet status dots.
  */
 
-import { AppState, DOM } from './state.js';
+import { AppState, DOM, formatLocalDate, parseActivityTimestamp } from './state.js';
 import { API } from './api.js';
 import { Storage } from './storage.js';
+import { refreshMissions } from './missions.js';
+import { refresh30DaySummary } from './report.js';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -90,12 +92,15 @@ export function renderKPIs() {
 
   // Weekly average
   DOM.weeklyAvgValue.textContent = analysis.dailyAvg.toFixed(1);
+  const weeklyTrendLabel = document.getElementById('weeklyTrendLabel');
   if (analysis.trendPercent <= 0) {
     DOM.weeklyTrendBadge.className = 'trend-badge positive';
     DOM.weeklyTrendBadge.textContent = `−${Math.abs(analysis.trendPercent)}%`;
+    if (weeklyTrendLabel) weeklyTrendLabel.textContent = 'reduction vs prior period';
   } else {
     DOM.weeklyTrendBadge.className = 'trend-badge negative';
     DOM.weeklyTrendBadge.textContent = `+${analysis.trendPercent}%`;
+    if (weeklyTrendLabel) weeklyTrendLabel.textContent = 'increase vs prior period';
   }
 
   // Green Score (0-100) — show clear empty state when user has 0 logged activities
@@ -579,8 +584,147 @@ export function renderLeaderboard() {
   }
 }
 
+const DAILY_STAGES = [
+  { num: 1, title: 'Stage 1 · Commute & Travel', dot: 'transport', categories: ['transport'] },
+  { num: 2, title: 'Stage 2 · Food & Kitchen', dot: 'food', categories: ['food', 'gas'] },
+  { num: 3, title: 'Stage 3 · Home Energy & Cooling', dot: 'electricity', categories: ['electricity'] },
+  { num: 4, title: 'Stage 4 · Water, Waste & Shopping', dot: 'water', categories: ['water', 'waste', 'shopping'] }
+];
+
+function formatCo2Badge(co2Val) {
+  return `${co2Val > 0 ? '+' : ''}${co2Val.toFixed(2)} kg`;
+}
+
+function buildFlatActivityRow(act) {
+  const tr = document.createElement('tr');
+  const catMeta = (window.CarbonCalc && window.CarbonCalc.categoriesMeta)
+    ? window.CarbonCalc.categoriesMeta[act.category] || { name: act.category }
+    : { name: act.category };
+
+  const monthlyBadge = act.period === 'monthly'
+    ? `<span class="trend-badge" style="font-size: 0.72rem; padding: 2px 7px; margin-left: 6px;">monthly</span>`
+    : '';
+
+  const syncBadge = act.syncPending
+    ? `<span class="trend-badge" style="color: var(--accent-amber); font-size: 0.72rem; padding: 2px 7px; margin-left: 6px;">pending sync</span>`
+    : '';
+
+  const co2Val = typeof act.co2e === 'number' ? act.co2e : (parseFloat(act.co2e) || 0);
+  const label = escapeHtml(act.activityName || act.subTypeLabel || act.subType || '');
+
+  tr.innerHTML = `
+    <td>${escapeHtml(act.date || '')} <span style="color: var(--text-muted); font-size: 0.8rem;">${escapeHtml(act.time || '')}</span></td>
+    <td>
+      <span class="cat-pill">
+        <span class="cat-dot ${escapeHtml(act.category)}"></span>
+        <span>${escapeHtml(catMeta.name)}</span>
+      </span>
+    </td>
+    <td style="font-weight: 500; color: var(--text-primary);">${label}${monthlyBadge}${syncBadge}</td>
+    <td>${escapeHtml(act.amount)} ${escapeHtml(act.unit || '')}</td>
+    <td style="color: ${co2Val <= 0 ? 'var(--accent-mint)' : 'var(--text-primary)'}; font-weight: 600;">
+      ${formatCo2Badge(co2Val)}
+    </td>
+    <td style="color: var(--text-secondary); font-weight: 500;">+${act.pointsEarned || 10}</td>
+    <td>
+      <button class="btn-delete-activity" data-id="${escapeHtml(act.id)}" title="Delete activity">Delete</button>
+    </td>
+  `;
+  return tr;
+}
+
+function buildGroupedCheckinNodes(group, isExpanded) {
+  const summaryTr = document.createElement('tr');
+  summaryTr.className = 'checkin-summary-row';
+  summaryTr.dataset.checkinKey = group.key;
+
+  const isMonthly = group.period === 'monthly';
+  const totalCo2 = group.items.reduce((s, a) => s + (typeof a.co2e === 'number' ? a.co2e : (parseFloat(a.co2e) || 0)), 0);
+  const totalPts = group.items.reduce((s, a) => s + (a.pointsEarned || 10), 0);
+  const stageCount = isMonthly
+    ? group.items.length
+    : DAILY_STAGES.filter(st => group.items.some(a => st.categories.includes(a.category))).length;
+
+  const summaryLabels = group.items
+    .slice(0, 3)
+    .map(a => a.activityName || a.subTypeLabel || a.subType || a.category)
+    .join(' · ');
+  const extraCount = group.items.length > 3 ? ` +${group.items.length - 3} more` : '';
+
+  const pillLabel = isMonthly ? 'Monthly Utilities' : `Daily Check-in · ${stageCount}/4 Stages`;
+  const dotClass = isMonthly ? 'electricity' : 'transport';
+
+  summaryTr.innerHTML = `
+    <td>${escapeHtml(group.date)} <span style="color: var(--text-muted); font-size: 0.8rem;">${escapeHtml(group.time)}</span></td>
+    <td>
+      <span class="cat-pill">
+        <span class="cat-dot ${dotClass}"></span>
+        <span>${pillLabel}</span>
+      </span>
+    </td>
+    <td style="font-weight: 500; color: var(--text-primary);">
+      ${escapeHtml(summaryLabels)}${extraCount ? `<span style="color: var(--text-muted); font-weight: 400;">${escapeHtml(extraCount)}</span>` : ''}
+    </td>
+    <td>${group.items.length} entries</td>
+    <td style="color: ${totalCo2 <= 0 ? 'var(--accent-mint)' : 'var(--text-primary)'}; font-weight: 600;">
+      ${formatCo2Badge(totalCo2)}
+    </td>
+    <td style="color: var(--text-secondary); font-weight: 500;">+${totalPts}</td>
+    <td>
+      <button type="button" class="btn-expand-checkin ${isExpanded ? 'expanded' : ''}" data-checkin-key="${escapeHtml(group.key)}" aria-expanded="${isExpanded}">
+        ${isExpanded ? '▾ Hide Stages' : '▸ Expand 4 Stages'}
+      </button>
+    </td>
+  `;
+
+  if (!isExpanded) return [summaryTr];
+
+  const detailTr = document.createElement('tr');
+  detailTr.className = 'checkin-expanded-row';
+
+  const stageCardsHtml = (isMonthly
+    ? [{ num: 1, title: 'Monthly Utilities Breakdown', dot: 'electricity', items: group.items }]
+    : DAILY_STAGES.map(st => ({
+        ...st,
+        items: group.items.filter(a => st.categories.includes(a.category))
+      }))
+  ).map(stage => {
+    const stageCo2 = stage.items.reduce((s, a) => s + (typeof a.co2e === 'number' ? a.co2e : (parseFloat(a.co2e) || 0)), 0);
+    const itemsHtml = stage.items.length > 0
+      ? stage.items.map(a => {
+          const itemCo2 = typeof a.co2e === 'number' ? a.co2e : (parseFloat(a.co2e) || 0);
+          return `
+            <div class="checkin-stage-item">
+              <div class="checkin-stage-item-info">
+                <span class="checkin-stage-item-name">${escapeHtml(a.activityName || a.subTypeLabel || a.subType || '')}</span>
+                <span class="checkin-stage-item-meta">${escapeHtml(a.amount)} ${escapeHtml(a.unit || '')}</span>
+              </div>
+              <div class="checkin-stage-item-right">
+                <span class="checkin-stage-co2" style="color: ${itemCo2 <= 0 ? 'var(--accent-mint)' : 'var(--text-primary)'};">${formatCo2Badge(itemCo2)}</span>
+                <button class="btn-delete-activity" data-id="${escapeHtml(a.id)}" title="Delete activity" style="padding: 0.18rem 0.48rem; font-size: 0.7rem;">Delete</button>
+              </div>
+            </div>
+          `;
+        }).join('')
+      : `<div class="checkin-stage-empty">No emissions logged in this stage</div>`;
+
+    return `
+      <div class="checkin-stage-card">
+        <div class="checkin-stage-head">
+          <span class="checkin-stage-title"><span class="cat-dot ${stage.dot}"></span>${escapeHtml(stage.title)}</span>
+          <span class="checkin-stage-co2">${stage.items.length > 0 ? formatCo2Badge(stageCo2) : '—'}</span>
+        </div>
+        <div class="checkin-stage-items">${itemsHtml}</div>
+      </div>
+    `;
+  }).join('');
+
+  detailTr.innerHTML = `<td colspan="7"><div class="checkin-stages-grid" style="${isMonthly ? 'grid-template-columns: 1fr;' : ''}">${stageCardsHtml}</div></td>`;
+  return [summaryTr, detailTr];
+}
+
 /**
- * Render History Activity Table with Delete button
+ * Render History Activity Table (Grouped 4-Stage Check-ins or Flat Rows) with Delete button
  */
 export function renderActivityTable() {
   if (!DOM.activityTableBody) return;
@@ -588,62 +732,79 @@ export function renderActivityTable() {
 
   const catFilter = AppState.historyFilterCategory || 'all';
   const query = (AppState.historySearchQuery || '').trim().toLowerCase();
+  const useGrouped = catFilter === 'all' && (AppState.historyViewMode || 'grouped') === 'grouped';
 
-  const filtered = (AppState.activities || []).filter(act => {
-    if (catFilter !== 'all' && act.category !== catFilter) return false;
-    if (query) {
-      const catMeta = (window.CarbonCalc && window.CarbonCalc.categoriesMeta)
-        ? window.CarbonCalc.categoriesMeta[act.category] || { name: act.category }
-        : { name: act.category };
-      const haystack = `${act.date || ''} ${act.category || ''} ${catMeta.name || ''} ${act.activityName || ''} ${act.subTypeLabel || ''} ${act.subType || ''}`.toLowerCase();
-      if (!haystack.includes(query)) return false;
+  const matchesQuery = (act) => {
+    if (!query) return true;
+    const catMeta = (window.CarbonCalc && window.CarbonCalc.categoriesMeta)
+      ? window.CarbonCalc.categoriesMeta[act.category] || { name: act.category }
+      : { name: act.category };
+    const haystack = `${act.date || ''} ${act.time || ''} ${act.category || ''} ${catMeta.name || ''} ${act.activityName || ''} ${act.subTypeLabel || ''} ${act.subType || ''}`.toLowerCase();
+    return haystack.includes(query);
+  };
+
+  if (!useGrouped) {
+    const filtered = (AppState.activities || []).filter(act => {
+      if (catFilter !== 'all' && act.category !== catFilter) return false;
+      return matchesQuery(act);
+    });
+
+    if (filtered.length === 0) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td colspan="7" class="history-empty-state">No logged activities match the selected filter.</td>`;
+      DOM.activityTableBody.appendChild(tr);
+      return;
     }
-    return true;
+
+    filtered.slice(0, 100).forEach(act => {
+      DOM.activityTableBody.appendChild(buildFlatActivityRow(act));
+    });
+    return;
+  }
+
+  // Group activities sharing exact check-in timestamp + period
+  const groups = [];
+  const groupMap = new Map();
+  (AppState.activities || []).slice(0, 100).forEach(act => {
+    const stamp = act.loggedAt || `${act.date || ''}_${act.time || ''}`;
+    const key = `${act.period || 'daily'}|${stamp}`;
+    if (!groupMap.has(key)) {
+      const grp = {
+        key,
+        period: act.period || 'daily',
+        date: act.date || '',
+        time: act.time || '',
+        items: []
+      };
+      groupMap.set(key, grp);
+      groups.push(grp);
+    }
+    groupMap.get(key).items.push(act);
   });
 
-  if (filtered.length === 0) {
+  const filteredGroups = groups.filter(g => g.items.some(matchesQuery));
+  if (filteredGroups.length === 0) {
     const tr = document.createElement('tr');
     tr.innerHTML = `<td colspan="7" class="history-empty-state">No logged activities match the selected filter.</td>`;
     DOM.activityTableBody.appendChild(tr);
     return;
   }
 
-  filtered.slice(0, 50).forEach(act => {
-    const tr = document.createElement('tr');
+  // Auto-expand the newest multi-item check-in until the user manually toggles one
+  const firstMulti = filteredGroups.find(g => g.items.length > 1);
+  if (firstMulti && !AppState.hasUserToggledCheckin) {
+    AppState.expandedCheckins = { [firstMulti.key]: true };
+  }
 
-    const catMeta = (window.CarbonCalc && window.CarbonCalc.categoriesMeta)
-      ? window.CarbonCalc.categoriesMeta[act.category] || { name: act.category }
-      : { name: act.category };
-
-    const monthlyBadge = act.period === 'monthly'
-      ? `<span class="trend-badge" style="font-size: 0.72rem; padding: 2px 7px; margin-left: 6px;">monthly</span>`
-      : '';
-
-    const syncBadge = act.syncPending
-      ? `<span class="trend-badge" style="color: var(--accent-amber); font-size: 0.72rem; padding: 2px 7px; margin-left: 6px;">pending sync</span>`
-      : '';
-
-    const co2Val = typeof act.co2e === 'number' ? act.co2e : (parseFloat(act.co2e) || 0);
-
-    tr.innerHTML = `
-      <td>${act.date || ''} <span style="color: var(--text-muted); font-size: 0.8rem;">${act.time || ''}</span></td>
-      <td>
-        <span class="cat-pill">
-          <span class="cat-dot ${act.category}"></span>
-          <span>${catMeta.name}</span>
-        </span>
-      </td>
-      <td style="font-weight: 500; color: var(--text-primary);">${act.activityName || act.subTypeLabel || act.subType || ''}${monthlyBadge}${syncBadge}</td>
-      <td>${act.amount} ${act.unit || ''}</td>
-      <td style="color: ${co2Val <= 0 ? 'var(--accent-mint)' : 'var(--text-primary)'}; font-weight: 600;">
-        ${co2Val > 0 ? '+' : ''}${co2Val.toFixed(2)} kg
-      </td>
-      <td style="color: var(--text-secondary); font-weight: 500;">+${act.pointsEarned || 10}</td>
-      <td>
-        <button class="btn-delete-activity" data-id="${act.id}" title="Delete activity">Delete</button>
-      </td>
-    `;
-    DOM.activityTableBody.appendChild(tr);
+  filteredGroups.forEach(group => {
+    if (group.items.length === 1) {
+      DOM.activityTableBody.appendChild(buildFlatActivityRow(group.items[0]));
+    } else {
+      const isExpanded = Boolean(AppState.expandedCheckins?.[group.key]);
+      buildGroupedCheckinNodes(group, isExpanded).forEach(node => {
+        DOM.activityTableBody.appendChild(node);
+      });
+    }
   });
 }
 
@@ -654,7 +815,7 @@ export function renderTodayMiniList() {
   if (!DOM.todayLogsMiniList) return;
   DOM.todayLogsMiniList.innerHTML = '';
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = formatLocalDate(new Date());
   // Show only period === 'daily' (exclude monthly entries)
   const todayActs = AppState.activities.filter(a => a.date === todayStr && (a.period === 'daily' || !a.period));
 
@@ -774,7 +935,7 @@ export function buildLocalHistory(days = 14) {
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date(today);
     d.setDate(today.getDate() - i);
-    dateList.push(d.toISOString().split('T')[0]);
+    dateList.push(formatLocalDate(d));
   }
 
   const categories = ['transport', 'electricity', 'food', 'water', 'waste', 'shopping', 'gas'];
@@ -962,8 +1123,7 @@ export async function refreshSummaryAndCharts() {
         const pendingLocal = (AppState.activities || []).filter(a => a.syncPending);
         const normalizedServer = serverActivities.map(a => {
           const iso = a.logged_at || a.loggedAt || '';
-          const datePart = iso.slice(0, 10);
-          const timePart = iso.length >= 16 ? iso.slice(11, 16) : '';
+          const { date: datePart, time: timePart } = parseActivityTimestamp(iso);
           const catMeta = window.CarbonCalc?.factors?.[a.category]?.[a.sub_type || a.subType];
           const label = catMeta?.label || a.sub_type || a.subType || a.category;
           return {
@@ -1006,6 +1166,8 @@ export async function refreshSummaryAndCharts() {
   }
 
   await refreshLeaderboard();
+  await refreshMissions();
+  await refresh30DaySummary();
   renderUserProfile();
   renderKPIs();
   renderHistorySummary();

@@ -135,5 +135,28 @@ export const API = {
       method: 'POST',
       body: JSON.stringify(profile)
     });
+  },
+
+  getToolsConfig() {
+    return request('/tools/config');
+  },
+
+  getMissions(userId = 1, date = null) {
+    const params = new URLSearchParams({ userId: String(userId) });
+    if (date) params.set('date', date);
+    return request(`/missions?${params.toString()}`);
+  },
+
+  completeMission(missionId, userId = 1, date = null) {
+    const body = { userId };
+    if (date) body.date = date;
+    return request(`/missions/${encodeURIComponent(missionId)}/complete`, {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  },
+
+  lookupBarcode(code) {
+    return request(`/barcode/${encodeURIComponent(code)}`, { timeout: 9000 });
   }
 };

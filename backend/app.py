@@ -17,6 +17,9 @@ import json
 import math
 import mimetypes
 import datetime
+import re
+import urllib.request
+import urllib.error
 from flask import Flask, request, jsonify, send_from_directory, abort
 from flask_cors import CORS
 from werkzeug.exceptions import HTTPException
@@ -34,6 +37,8 @@ from db.database import (
     upsert_user,
     award_user_points,
     list_users_leaderboard,
+    get_completed_missions_for_date,
+    complete_user_mission,
 )
 from ml.predictor import (
     ensure_artifacts,
@@ -63,6 +68,7 @@ def load_json_file(filename):
 EMISSION_FACTORS = load_json_file("emission_factors.json")
 CONFIG = load_json_file("config.json")
 RECOMMENDATIONS_DATA = load_json_file("recommendations.json")
+ECO_TOOLS_CONFIG = load_json_file("eco_tools.json")
 
 # Ensure .js files are served with the proper JavaScript MIME type
 mimetypes.add_type('text/javascript', '.js')
@@ -680,6 +686,280 @@ def estimate_lifestyle_co2e():
         return jsonify(result), 200
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
+
+
+# ===========================================================================
+# 11. Eco Tools Config, Daily Missions, Virtual Grove & Barcode Lookup
+# ===========================================================================
+
+def _compute_gamification_progress(points):
+    """Computes level, XP progress, and Virtual Grove stats from eco_tools.json."""
+    gam = ECO_TOOLS_CONFIG.get("gamification", {})
+    levels = sorted(gam.get("levels", []), key=lambda x: x.get("minXp", 0))
+    pts = max(0, int(points or 0))
+
+    current_level = levels[0] if levels else {"level": 1, "minXp": 0, "title": "Seedling Explorer"}
+    next_level = None
+    for idx, lvl in enumerate(levels):
+        if pts >= lvl.get("minXp", 0):
+            current_level = lvl
+            next_level = levels[idx + 1] if idx + 1 < len(levels) else None
+
+    if next_level:
+        span = max(1, next_level["minXp"] - current_level["minXp"])
+        xp_in_level = pts - current_level["minXp"]
+        pct_to_next = min(100, max(0, round((xp_in_level / span) * 100)))
+        xp_to_next = max(0, next_level["minXp"] - pts)
+        next_title = next_level["title"]
+        next_level_num = next_level["level"]
+    else:
+        xp_in_level = pts - current_level.get("minXp", 0)
+        pct_to_next = 100
+        xp_to_next = 0
+        next_title = current_level.get("title", "Net-Zero Pioneer")
+        next_level_num = current_level.get("level", 6)
+
+    xp_per_tree = max(1, int(gam.get("xpPerVirtualTree", 100)))
+    trees_grown = pts // xp_per_tree
+    xp_into_tree = pts % xp_per_tree
+    xp_to_next_tree = xp_per_tree - xp_into_tree if xp_into_tree > 0 else xp_per_tree
+
+    return {
+        "levelInfo": {
+            "level": current_level.get("level", 1),
+            "title": current_level.get("title", "Seedling Explorer"),
+            "points": pts,
+            "xpInLevel": xp_in_level,
+            "xpToNextLevel": xp_to_next,
+            "pctToNextLevel": pct_to_next,
+            "nextLevel": next_level_num,
+            "nextTitle": next_title,
+        },
+        "grove": {
+            "treesGrown": trees_grown,
+            "xpPerTree": xp_per_tree,
+            "xpToNextTree": xp_to_next_tree,
+            "pctToNextTree": round((xp_into_tree / xp_per_tree) * 100),
+            "disclaimer": gam.get("virtualGroveDisclaimer", ""),
+        },
+    }
+
+
+def _parse_user_id_param(raw_val):
+    try:
+        uid = int(raw_val)
+        if uid < 1:
+            return None, "Parameter 'userId' must be a positive integer"
+        return uid, None
+    except (TypeError, ValueError):
+        return None, "Parameter 'userId' must be an integer"
+
+
+def _parse_date_param(raw_date):
+    if raw_date is None or raw_date == "":
+        return datetime.datetime.now().astimezone().date().isoformat(), None
+    if not isinstance(raw_date, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", raw_date.strip()):
+        return None, "Parameter 'date' must be in YYYY-MM-DD format"
+    try:
+        datetime.date.fromisoformat(raw_date.strip())
+    except ValueError:
+        return None, "Parameter 'date' is not a valid calendar date"
+    return raw_date.strip(), None
+
+
+def fetch_openfoodfacts_product(barcode):
+    """Fetches product LCA & Eco-Score metadata from Open Food Facts API v2."""
+    barcode_conf = ECO_TOOLS_CONFIG.get("barcode", {})
+    base_url = barcode_conf.get("apiBaseUrl", "https://world.openfoodfacts.org/api/v2/product").rstrip("/")
+    user_agent = barcode_conf.get("userAgent", "EcoTrack-AI/1.0")
+    fields = ",".join([
+        "product_name",
+        "generic_name",
+        "brands",
+        "quantity",
+        "ecoscore_grade",
+        "ecoscore_score",
+        "ecoscore_data",
+        "nutriscore_grade",
+        "packaging_tags",
+        "categories_tags",
+        "image_front_small_url",
+        "image_url",
+    ])
+    url = f"{base_url}/{barcode}.json?fields={fields}"
+    req = urllib.request.Request(url, headers={"User-Agent": user_agent, "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=8) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+@app.route("/api/tools/config", methods=["GET"])
+def get_eco_tools_config():
+    """Returns externalized calculator constants, guides, swaps, and gamification config."""
+    return jsonify(ECO_TOOLS_CONFIG), 200
+
+
+@app.route("/api/missions", methods=["GET"])
+def get_daily_missions():
+    """Returns daily missions merged with SQLite completion status, level progress, and Virtual Grove."""
+    uid, err = _parse_user_id_param(request.args.get("userId", request.args.get("user_id", "1")))
+    if err:
+        return jsonify({"error": err}), 400
+    target_date, date_err = _parse_date_param(request.args.get("date"))
+    if date_err:
+        return jsonify({"error": date_err}), 400
+
+    db_path = get_db_path()
+    init_db(db_path)
+    user = get_user(user_id=uid, db_path=db_path)
+    if not user:
+        return jsonify({"error": f"User {uid} not found"}), 404
+
+    completed_rows = get_completed_missions_for_date(user_id=uid, target_date=target_date, db_path=db_path)
+    completed_map = {r["missionId"]: r for r in completed_rows}
+
+    missions = []
+    earned_today_xp = 0
+    for m in ECO_TOOLS_CONFIG.get("dailyMissions", []):
+        comp = completed_map.get(m["id"])
+        is_done = comp is not None
+        if is_done:
+            earned_today_xp += int(comp["xpAwarded"])
+        missions.append({
+            **m,
+            "completed": is_done,
+            "completedAt": comp["createdAt"] if comp else None,
+        })
+
+    progress = _compute_gamification_progress(user.get("greenPoints", 0))
+    return jsonify({
+        "date": target_date,
+        "userId": uid,
+        "greenPoints": user.get("greenPoints", 0),
+        "streakDays": user.get("streakDays", 0),
+        "earnedTodayXp": earned_today_xp,
+        "completedCount": sum(1 for m in missions if m["completed"]),
+        "totalCount": len(missions),
+        "missions": missions,
+        **progress,
+    }), 200
+
+
+@app.route("/api/missions/<mission_id>/complete", methods=["POST"])
+def complete_daily_mission(mission_id):
+    """Idempotently completes a daily mission for the user and date in SQLite."""
+    catalog = {m["id"]: m for m in ECO_TOOLS_CONFIG.get("dailyMissions", [])}
+    mission_def = catalog.get(mission_id)
+    if not mission_def:
+        return jsonify({"error": f"Unknown mission '{mission_id}'"}), 404
+
+    data = {}
+    if request.data:
+        parsed, err = parse_json_object()
+        if err:
+            return jsonify({"error": err}), 400
+        data = parsed
+
+    uid, err = _parse_user_id_param(data.get("userId", data.get("user_id", 1)))
+    if err:
+        return jsonify({"error": err}), 400
+    target_date, date_err = _parse_date_param(data.get("date"))
+    if date_err:
+        return jsonify({"error": date_err}), 400
+
+    db_path = get_db_path()
+    init_db(db_path)
+    result = complete_user_mission(
+        user_id=uid,
+        mission_id=mission_id,
+        xp_awarded=int(mission_def.get("xp", 0)),
+        target_date=target_date,
+        db_path=db_path,
+    )
+    if result is None:
+        return jsonify({"error": f"User {uid} not found"}), 404
+
+    user = result["user"]
+    completed_map = {r["missionId"]: r for r in result["completedMissions"]}
+    missions = []
+    earned_today_xp = 0
+    for m in ECO_TOOLS_CONFIG.get("dailyMissions", []):
+        comp = completed_map.get(m["id"])
+        is_done = comp is not None
+        if is_done:
+            earned_today_xp += int(comp["xpAwarded"])
+        missions.append({
+            **m,
+            "completed": is_done,
+            "completedAt": comp["createdAt"] if comp else None,
+        })
+
+    progress = _compute_gamification_progress(user.get("greenPoints", 0))
+    return jsonify({
+        "date": target_date,
+        "alreadyCompleted": result["alreadyCompleted"],
+        "xpAwarded": 0 if result["alreadyCompleted"] else int(mission_def.get("xp", 0)),
+        "mission": {**mission_def, "completed": True},
+        "user": user,
+        "earnedTodayXp": earned_today_xp,
+        "completedCount": sum(1 for m in missions if m["completed"]),
+        "totalCount": len(missions),
+        "missions": missions,
+        **progress,
+    }), 200
+
+
+@app.route("/api/barcode/<code>", methods=["GET"])
+def lookup_barcode(code):
+    """Looks up a product barcode via Open Food Facts API v2 and returns normalized Eco-Score & LCA CO2e."""
+    clean_code = (code or "").strip()
+    if not re.fullmatch(r"\d{8,14}", clean_code):
+        return jsonify({"error": "Barcode must be 8 to 14 numeric digits (EAN/UPC)"}), 400
+
+    try:
+        payload = fetch_openfoodfacts_product(clean_code)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return jsonify({"error": f"Product barcode '{clean_code}' not found in Open Food Facts"}), 404
+        return jsonify({"error": f"Open Food Facts upstream error (HTTP {exc.code})"}), 502
+    except Exception as exc:
+        return jsonify({"error": f"Could not reach Open Food Facts API: {exc}"}), 502
+
+    if not isinstance(payload, dict) or payload.get("status") != 1 or not isinstance(payload.get("product"), dict):
+        return jsonify({"error": f"Product barcode '{clean_code}' not found in Open Food Facts"}), 404
+
+    prod = payload["product"]
+    ecoscore_data = prod.get("ecoscore_data") or {}
+    agribalyse = ecoscore_data.get("agribalyse") or {}
+
+    def _num_or_none(val):
+        try:
+            return round(float(val), 3) if val is not None else None
+        except (TypeError, ValueError):
+            return None
+
+    return jsonify({
+        "barcode": clean_code,
+        "productName": prod.get("product_name") or prod.get("generic_name") or "Unnamed Product",
+        "brands": prod.get("brands") or "Unknown brand",
+        "quantity": prod.get("quantity") or "",
+        "imageUrl": prod.get("image_front_small_url") or prod.get("image_url") or None,
+        "ecoscoreGrade": (prod.get("ecoscore_grade") or ecoscore_data.get("grade") or "unknown").lower(),
+        "ecoscoreScore": prod.get("ecoscore_score") if prod.get("ecoscore_score") is not None else ecoscore_data.get("score"),
+        "nutriscoreGrade": (prod.get("nutriscore_grade") or "unknown").lower(),
+        "agribalyseCo2Total": _num_or_none(agribalyse.get("co2_total")),
+        "agribalyseBreakdown": {
+            "agriculture": _num_or_none(agribalyse.get("co2_agriculture")),
+            "transformation": _num_or_none(agribalyse.get("co2_transformation")),
+            "packaging": _num_or_none(agribalyse.get("co2_packaging")),
+            "transportation": _num_or_none(agribalyse.get("co2_transportation")),
+            "distribution": _num_or_none(agribalyse.get("co2_distribution")),
+            "consumption": _num_or_none(agribalyse.get("co2_consumption")),
+        },
+        "packagingTags": [t.replace("en:", "") for t in (prod.get("packaging_tags") or [])[:6]],
+        "categories": [t.replace("en:", "").replace("-", " ") for t in (prod.get("categories_tags") or [])[:4]],
+        "source": "Open Food Facts API v2 (Agribalyse LCA)",
+        "sourceUrl": f"https://world.openfoodfacts.org/product/{clean_code}",
+    }), 200
 
 if __name__ == "__main__":
     server_conf = CONFIG["server"]

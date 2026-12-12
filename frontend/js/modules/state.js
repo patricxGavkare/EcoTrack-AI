@@ -23,11 +23,18 @@ export const AppState = {
   },
   factors: null,
   config: null,
+  toolsConfig: null,
+  missionsState: null,
+  summary30Days: [],
+  ecoToolSnapshots: {},
   isOnline: false,
   isSampleData: false,
   historyFilterCategory: 'all',
   historySearchQuery: '',
-  historyChartMode: 'stacked'
+  historyChartMode: 'stacked',
+  historyViewMode: 'grouped',
+  expandedCheckins: {},
+  hasUserToggledCheckin: false
 };
 
 export const QL = {
@@ -152,7 +159,30 @@ export function initDOM() {
     mlPredictedDaily: document.getElementById('mlPredictedDaily'),
     mlDatasetPercentile: document.getElementById('mlDatasetPercentile'),
     mlScenariosList: document.getElementById('mlScenariosList'),
-    mlDriversList: document.getElementById('mlDriversList')
+    mlDriversList: document.getElementById('mlDriversList'),
+
+    // Missions & Virtual Grove (Dashboard)
+    missionsGrid: document.getElementById('missionsGrid'),
+    missionsProgressPill: document.getElementById('missionsProgressPill'),
+    levelTitleText: document.getElementById('levelTitleText'),
+    levelProgressBarFill: document.getElementById('levelProgressBarFill'),
+    levelProgressText: document.getElementById('levelProgressText'),
+    groveTreesDisplay: document.getElementById('groveTreesDisplay'),
+    groveVisualRow: document.getElementById('groveVisualRow'),
+    groveNextTreeText: document.getElementById('groveNextTreeText'),
+    groveDisclaimerText: document.getElementById('groveDisclaimerText'),
+
+    // Eco Tools Tab
+    tabEcoTools: document.getElementById('tabEcoTools'),
+    ecoToolsSubNav: document.getElementById('ecoToolsSubNav'),
+    ecoToolsCalculatorsPane: document.getElementById('ecoToolsCalculatorsPane'),
+    ecoToolsBarcodePane: document.getElementById('ecoToolsBarcodePane'),
+    ecoToolsTransparencyPane: document.getElementById('ecoToolsTransparencyPane'),
+    btnExportTxtReport: document.getElementById('btnExportTxtReport'),
+    btnPrintPdfReport: document.getElementById('btnPrintPdfReport'),
+    btnHistoryPrintReport: document.getElementById('btnHistoryPrintReport'),
+    btnHistoryTxtReport: document.getElementById('btnHistoryTxtReport'),
+    hist30DayCo2: document.getElementById('hist30DayCo2')
   };
 
   Object.assign(DOM, elements);
@@ -179,4 +209,55 @@ export function initData() {
   const savedProfile = Storage.get('ecotrack_user_profile', defaultProfile);
   if (!savedProfile.id) savedProfile.id = 1;
   AppState.userProfile = savedProfile;
+}
+
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+/**
+ * Formats a Date as local YYYY-MM-DD (avoids UTC date shift around midnight).
+ */
+export function formatLocalDate(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+/**
+ * Formats a Date as local 24h HH:MM.
+ */
+export function formatLocalTime(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+/**
+ * Formats a Date as a local ISO 8601 timestamp with timezone offset (e.g. +05:30).
+ */
+export function toLocalISOString(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  const offsetMin = -d.getTimezoneOffset();
+  const sign = offsetMin >= 0 ? '+' : '-';
+  const absMin = Math.abs(offsetMin);
+  const offsetStr = `${sign}${pad2(Math.floor(absMin / 60))}:${pad2(absMin % 60)}`;
+  return `${formatLocalDate(d)}T${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}${offsetStr}`;
+}
+
+/**
+ * Parses an ISO timestamp (UTC 'Z' or offset) into local { date, time }.
+ */
+export function parseActivityTimestamp(iso) {
+  if (!iso || typeof iso !== 'string') return { date: '', time: '' };
+  const trimmed = iso.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return { date: trimmed, time: '' };
+  }
+  const parsed = new Date(trimmed);
+  if (!Number.isNaN(parsed.getTime())) {
+    return { date: formatLocalDate(parsed), time: formatLocalTime(parsed) };
+  }
+  return {
+    date: trimmed.slice(0, 10),
+    time: trimmed.length >= 16 ? trimmed.slice(11, 16) : ''
+  };
 }

@@ -3,7 +3,7 @@
  * Manages the MCQ Quick Logger, step transitions, Carbon Receipt generation, Monthly Logger, and offline sync.
  */
 
-import { AppState, QL, DOM } from './state.js';
+import { AppState, QL, DOM, formatLocalDate, formatLocalTime, toLocalISOString } from './state.js';
 import { Storage } from './storage.js';
 import { API } from './api.js';
 import {
@@ -167,9 +167,9 @@ export async function qlSaveToHistory() {
   isSavingQL = true;
 
   const now = new Date();
-  const todayStr = now.toISOString().split('T')[0];
-  const timeStr = now.toTimeString().substring(0, 5);
-  const isoLoggedAt = now.toISOString();
+  const todayStr = formatLocalDate(now);
+  const timeStr = formatLocalTime(now);
+  const isoLoggedAt = toLocalISOString(now);
 
   const rawKm = parseFloat(((QL.distance.km != null ? QL.distance.km : 0)).toFixed(1));
   const entriesToSave = [];
@@ -821,8 +821,9 @@ export function setupQLListeners() {
     const today = new Date();
     const monthKey = `monthly_${today.getFullYear()}_${today.getMonth() + 1}`;
     const dateStr = today.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
-    const todayStr = today.toISOString().split('T')[0];
-    const isoLoggedAt = today.toISOString();
+    const todayStr = formatLocalDate(today);
+    const timeStr = formatLocalTime(today);
+    const isoLoggedAt = toLocalISOString(today);
 
     const elec = document.querySelector('#mq1 .mq-btn.selected')?.dataset.val
       || document.getElementById('mqElecUnits')?.value || '300';
@@ -902,7 +903,7 @@ export function setupQLListeners() {
         id: (savedRow && savedRow.id) ? savedRow.id : `local-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
         userId: activeUserId,
         date: todayStr,
-        time: '12:00',
+        time: timeStr,
         loggedAt: (savedRow && savedRow.logged_at) ? savedRow.logged_at : isoLoggedAt,
         category: item.category,
         subType: item.subType,
